@@ -11,7 +11,7 @@ import { analyzeStroke, type Pt } from '../interaction/stroke';
 import { screenToTerrain } from '../interaction/terrainRay';
 import { clampToMeadow, edgeDistance, isInMeadow, terrainHeight } from '../scene/terrainHeight';
 import { dabsAlong, findPatches, isMud, MAX_MUD_AREA, MAX_PATCHES, mudArea, stampMud, type MudMask } from '../mud/mask';
-import { buildIndexFor, isPigletSize, MAX_SIZE, MIN_SIZE, PIG_SCALE } from '../pig/anatomy';
+import { buildIndexFor, isPigletSize, sizeFromLoop } from '../pig/anatomy';
 import { MAX_PIGLETS, PIGLET_RANGE } from '../pig/brain';
 import { loadBuild, preloadBuilds } from '../pig/geometryCache';
 
@@ -24,7 +24,8 @@ export type StrokeResult = { ok: true; id: string } | { ok: false; message: stri
 export type PigCommand = 'roll' | 'graze' | 'wander' | 'nap';
 
 /** Drawn loop diameter (m) of a size-1 pig. */
-const PIG_DIAMETER = 1.0 * PIG_SCALE * 0.95;
+/** On small screens the meadow is tiny: read loops as if it were at least this many px per metre. */
+const MIN_PPM = 16;
 export const MUD_BRUSH_RADIUS = 0.6;
 const SAVE_EVERY_MS = 4000;
 
@@ -136,9 +137,8 @@ export class OinkApp {
     }
 
     // the loop's size picks the pig's size (and so how round it is)
-    const ppm = this.pixelsPerMeterAt(hit);
-    const diameter = Math.max(a.bbox.width, a.bbox.height * 1.25) / ppm;
-    const size = clamp(diameter / PIG_DIAMETER, MIN_SIZE, MAX_SIZE);
+    const ppm = Math.max(MIN_PPM, this.pixelsPerMeterAt(hit));
+    const size = sizeFromLoop(Math.max(a.bbox.width, a.bbox.height * 1.25) / ppm);
     const yaw = cam.rotation.y;
     const heading = yaw + (a.facing === 1 ? -0.4 : Math.PI + 0.4) + (Math.random() - 0.5) * 0.4;
     const record: PigRecord = {
@@ -325,7 +325,6 @@ export class OinkApp {
 }
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function withoutMud(p: PigRecord): PigRecord {
   const { mud: _mud, ...rest } = p;

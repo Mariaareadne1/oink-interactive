@@ -4,7 +4,7 @@ import { createCamera, frameCamera } from '../../src/scene/camera';
 import { raycastTerrain, screenToTerrain } from '../../src/interaction/terrainRay';
 import { clampToMeadow, edgeDistance, isInMeadow, MEADOW_BOUNDS, streamX, terrainHeight, TILE } from '../../src/scene/terrainHeight';
 
-const SHEEP_TOP = 0.62 * 2.1;
+const PIG_TOP = 0.62 * 2.1;
 
 function setup(w = 1440, h = 900) {
   const camera = createCamera();
@@ -13,12 +13,12 @@ function setup(w = 1440, h = 900) {
 }
 
 /**
- * Projected pixel size of a sheep standing at (x, z), measured across the
- * screen (an aerial camera sees near sheep more from above, so vertical
+ * Projected pixel size of a pig standing at (x, z), measured across the
+ * screen (an aerial camera sees near pigs more from above, so vertical
  * extent is not a fair measure of distance).
  */
 function projectedHeight(camera: THREE.PerspectiveCamera, h: number, x: number, z: number): number {
-  const y = terrainHeight(x, z) + SHEEP_TOP / 2;
+  const y = terrainHeight(x, z) + PIG_TOP / 2;
   const a = new THREE.Vector3(x - 0.6, y, z).project(camera);
   const b = new THREE.Vector3(x + 0.6, y, z).project(camera);
   return ((b.x - a.x) / 2) * h * camera.aspect;
@@ -91,7 +91,7 @@ describe('screen to ground', () => {
 });
 
 describe('perspective', () => {
-  test('a sheep at the far side of the tile looks clearly smaller than at the near side', () => {
+  test('a pig at the far side of the tile looks clearly smaller than at the near side', () => {
     const { camera } = setup();
     const near = projectedHeight(camera, 900, 2, MEADOW_BOUNDS.halfZ);
     const far = projectedHeight(camera, 900, 2, -MEADOW_BOUNDS.halfZ);
@@ -120,7 +120,7 @@ describe('perspective', () => {
 });
 
 describe('meadow bounds', () => {
-  test('sheep are kept out of the stream and off the edge', () => {
+  test('pigs are kept out of the stream and off the edge', () => {
     for (let z = -12; z <= 12; z += 0.5) {
       const [x, cz] = clampToMeadow(streamX(z), z);
       expect(isInMeadow(x, cz)).toBe(true);

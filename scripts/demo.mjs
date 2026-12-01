@@ -1,29 +1,44 @@
-// Scripted ~21 s demo, recorded by the app's own compositing recorder.
-// node scripts/demo.mjs [width] [height]  ->  artifacts/meadow-demo.mp4
+// Scripted ~20 s demo, recorded by the app's own compositing recorder (ink included).
+// node scripts/demo.mjs [width] [height]  ->  artifacts/oink-demo.webm|mp4
+//
+// quiet meadow → a big pig drawn → two tiny circles become her piglets →
+// a puddle painted beside her → she's dropped in and rolls, piglets copy,
+// splats fly → muddy all over → she wanders through the stream and comes out pink.
 import { chromium } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
 const [W = '1920', H = '1080'] = process.argv.slice(2);
 const w = Number(W), h = Number(H);
+const base = process.env.OINK_URL ?? 'http://localhost:5610/';
 mkdirSync('artifacts', { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu'] });
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto('http://localhost:5352/?empty');
+await page.goto(base + '?empty');
 await page.evaluate(() => localStorage.clear());
-await page.waitForFunction(() => window.__meadow && !window.__meadow.store.get().loading, null, { timeout: 90000 });
-await page.waitForTimeout(9000); // let all fleece variants finish building
+await page.goto(base + '?empty');
+await page.waitForFunction(() => window.__oink && !window.__oink.store.get().loading, null, { timeout: 90000 });
+// let every build finish meshing so nothing hitches on camera
+await page.evaluate(() => Promise.all([0, 1, 2, 3, 4].map((b) => import('/src/pig/geometryCache.ts').then((m) => m.loadBuild(b)))));
+await page.waitForTimeout(1500);
 
 const sleep = (ms) => page.waitForTimeout(ms);
-const X = (f) => f * w, Y = (f) => f * h;
+const screen = (x, z) =>
+  page.evaluate(([x, z]) => {
+    const o = window.__oink, cam = o.engine.camera, r = o.engine.canvas.getBoundingClientRect();
+    const v = cam.position.clone().set(x, o.lib.terrain.terrainHeight(x, z), z).project(cam);
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
+  }, [x, z]);
 
-async function draw(cx, cy, s, facing = 1, ms = 1100) {
+/** A hand-drawn-looking loop: slightly lumpy, starts and ends with a small overlap. */
+async function loop(x, z, rx, ms) {
+  const [cx, cy] = await screen(x, z);
   const pts = [];
-  for (let i = 0; i <= 70; i++) {
-    const t = (i / 70) * Math.PI * 2 + 0.3;
-    const head = Math.exp(-((((t - 0.3) % (Math.PI * 2)) - 5.5) ** 2) / 0.14);
-    const wob = Math.sin(t * 5) * 2.5;
-    pts.push([cx + facing * (Math.cos(t) * 62 + head * 30 + wob) * s, cy + (Math.sin(t) * 36 - head * 24 + wob * 0.6) * s]);
+  const n = 64;
+  for (let i = 0; i <= n + 3; i++) {
+    const t = (i / n) * Math.PI * 2 + 0.4;
+    const wob = 1 + Math.sin(t * 3 + 1) * 0.05 + Math.sin(t * 5) * 0.03;
+    pts.push([cx + Math.cos(t) * rx * wob, cy + Math.sin(t) * rx * 0.78 * wob]);
   }
   await page.mouse.move(...pts[0]);
   await page.mouse.down();
@@ -34,65 +49,89 @@ async function draw(cx, cy, s, facing = 1, ms = 1100) {
   await page.mouse.up();
 }
 
-async function box(id) {
+/** A brush stroke through world points. */
+async function brush(points, ms) {
+  const sp = [];
+  for (const [x, z] of points) sp.push(await screen(x, z));
+  await page.mouse.move(...sp[0]);
+  await page.mouse.down();
+  const steps = 40;
+  for (let i = 1; i <= steps; i++) {
+    const f = (i / steps) * (sp.length - 1);
+    const k = Math.min(sp.length - 2, Math.floor(f));
+    const t = f - k;
+    await page.mouse.move(sp[k][0] + (sp[k + 1][0] - sp[k][0]) * t, sp[k][1] + (sp[k + 1][1] - sp[k][1]) * t);
+    await sleep(ms / steps);
+  }
+  await page.mouse.up();
+}
+
+async function pigAt(id) {
   return page.evaluate((i) => {
-    const m = window.__meadow, b = m.engine.flock.get(i).sheep.bounds(), cam = m.engine.camera;
+    const o = window.__oink, b = o.engine.herd.view(i).bounds(), cam = o.engine.camera;
     const c = b.getCenter(b.min.clone()).project(cam);
     return [((c.x + 1) / 2) * innerWidth, ((1 - c.y) / 2) * innerHeight];
   }, id);
 }
 
-async function drag(id, tx, ty, ms) {
-  const [x, y] = await box(id);
-  await page.mouse.move(x, y);
+async function drag(id, x, z, ms) {
+  const [sx, sy] = await pigAt(id);
+  const [tx, ty] = await screen(x, z);
+  await page.mouse.move(sx, sy);
   await page.mouse.down();
   const n = Math.round(ms / 16);
   for (let i = 1; i <= n; i++) {
     const t = i / n, e = t * t * (3 - 2 * t);
-    await page.mouse.move(x + (tx - x) * e, y + (ty - y) * e);
+    await page.mouse.move(sx + (tx - sx) * e, sy + (ty - sy) * e - Math.sin(t * Math.PI) * 40);
     await sleep(16);
   }
   await page.mouse.up();
-  await page.evaluate(() => window.__meadow.store.set({ selectedId: null }));
+  await page.evaluate(() => window.__oink.store.set({ selectedId: null }));
 }
 
+const ids = () => page.evaluate(() => window.__oink.store.doc.pigs.map((p) => p.id));
+
 await page.evaluate(() => {
-  const m = window.__meadow;
-  m.store.set({ uiHidden: true });
-  m.engine.adaptive = false;
+  const o = window.__oink;
+  o.store.set({ uiHidden: true });
+  o.engine.adaptive = false;
   window.__demoDone = new Promise((r) => (window.__finishDemo = r));
   window.__demo = import('/src/capture/recorder.ts').then(({ recordCanvas }) =>
-    recordCanvas(m.engine.canvas, { seconds: 40, ink: document.querySelector('svg.ink'), until: window.__demoDone }),
+    recordCanvas(o.engine.canvas, { seconds: 40, ink: document.querySelector('svg.ink'), audio: o.sound.recordStream(), until: window.__demoDone }),
   );
 });
 
+// the puddle by the stream is at (-6.4, 5.6); the stream runs at x ≈ -9.7 there
+await sleep(1800);
+await loop(-3.2, 4.0, 70, 1100); // a big round pig
+await sleep(700);
+const [mum] = await ids();
+await loop(-1.0, 6.0, 20, 450); // two tiny circles: her piglets
+await sleep(150);
+await loop(-1.2, 2.4, 19, 450);
+await sleep(600);
+await page.evaluate(() => window.__oink.store.set({ tool: 'mud' }));
+await brush([[-5.6, 3.6], [-4.6, 4.6], [-5.2, 5.4], [-4.2, 6.2]], 900); // widen the puddle towards them
+await brush([[-4.4, 3.8], [-3.6, 5.0], [-4.0, 6.6]], 700);
+await page.evaluate(() => window.__oink.store.set({ tool: 'draw' }));
+await sleep(300);
+await drag(mum, -5.4, 5.0, 1100); // plop!
+await sleep(1300);
+await page.evaluate((id) => window.__oink.engine.herd.herd.command(id, 'roll'), mum);
+await sleep(4600); // she wallows; the piglets trot in after her and copy
+// off through the stream: she wades across and comes out pink
+await page.evaluate((id) => {
+  const o = window.__oink, b = o.engine.herd.brain(id), z = b.z;
+  b.target = [o.lib.terrain.streamX(z) - 2.6, z - 0.4];
+  b.start('wander', 18, { commanded: true });
+}, mum);
+await page.waitForFunction((id) => {
+  const b = window.__oink.engine.herd.brain(id);
+  return b.x < window.__oink.lib.terrain.streamX(b.z) - 1.6;
+}, mum, { timeout: 20000 }).catch(() => console.log('(she took her time in the stream)'));
 await sleep(2200);
-await draw(X(0.5), Y(0.74), 1.6);                        // a loop on the hillside
-const formed = (n) => page.waitForFunction((n) => {
-  const m = window.__meadow, ids = m.store.doc.sheep.map((s) => s.id);
-  return ids.length >= n && ids.every((i) => m.engine.flock.isFormed(i));
-}, n, { timeout: 30000 });
-await formed(1);
-await sleep(500);
-let ids = await page.evaluate(() => window.__meadow.store.doc.sheep.map((s) => s.id));
-await drag(ids[0], X(0.58), Y(0.32), 2300);              // across to the far side: it shrinks
-await sleep(500);
-await drag(ids[0], X(0.47), Y(0.8), 2100);               // back down: wool and dimension
-await sleep(500);
-await draw(X(0.36), Y(0.6), 1.0, -1, 900);               // two more
-await sleep(300);
-await draw(X(0.77), Y(0.66), 1.1, 1, 900);
-await formed(3);
-await sleep(300);
-ids = await page.evaluate(() => window.__meadow.store.doc.sheep.map((s) => s.id));
-await page.evaluate((ids) => {
-  const m = window.__meadow;
-  m.app.setBehavior('grazing', ids[1]);
-  m.engine.flock.jump(ids[2]);
-  setTimeout(() => m.engine.flock.jump(ids[2]), 700);
-  setTimeout(() => m.engine.flock.jump(ids[0]), 1300);
-}, ids);
-await sleep(4200);
+const stats = await page.evaluate((id) => ({ mud: window.__oink.engine.herd.brain(id).coat.muddiness() }), mum);
+console.log('mum muddiness at the end', stats.mud.toFixed(2));
 await page.evaluate(() => window.__finishDemo());
 const out = await page.evaluate(async () => {
   const rec = await window.__demo;
@@ -101,7 +140,7 @@ const out = await page.evaluate(async () => {
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
   return { b64: btoa(bin), ext: rec.extension, ms: rec.durationMs, type: rec.type };
 });
-const file = `artifacts/meadow-demo.${out.ext}`;
+const file = `artifacts/oink-demo.${out.ext}`;
 writeFileSync(file, Buffer.from(out.b64, 'base64'));
 console.log(file, out.type, `${(out.ms / 1000).toFixed(1)} s`);
 await browser.close();

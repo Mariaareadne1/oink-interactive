@@ -366,7 +366,12 @@ export class Herd {
     b.heading += diff;
     // a piglet hurrying after mum scurries; everyone slows to wade
     let pace = TROT_SPEED * b.scale;
-    if (b.motherId) pace *= Math.min(2.1, 0.75 + dist * 0.7 / b.scale);
+    if (b.motherId) {
+      pace *= Math.min(2.9, 0.75 + (dist * 0.8) / b.scale);
+      // short legs, so scurry: always a good bit quicker than mum when behind
+      const mum = this.brains.get(b.motherId);
+      if (mum && dist > 0.4) pace = Math.max(pace, mum.speed * (1.15 + 0.35 * Math.min(1, dist / 2)));
+    }
     if (b.leaving) pace *= 1.15;
     if (b.inWater) pace *= 0.6;
     if (b.mudDepth > 0.5) pace *= 0.75;

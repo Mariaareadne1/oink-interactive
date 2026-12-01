@@ -13,6 +13,7 @@ import { SelectionOverlay } from './ui/SelectionOverlay';
 import * as mask from '../mud/mask';
 import * as documentLib from '../state/document';
 import * as stroke from '../interaction/stroke';
+import * as terrain from '../scene/terrainHeight';
 
 interface Running {
   engine: Engine;
@@ -23,7 +24,7 @@ interface Running {
 
 declare global {
   interface Window {
-    __oink?: Running & { store: Store; lib: { mask: typeof mask; document: typeof documentLib; stroke: typeof stroke } };
+    __oink?: Running & { store: Store; lib: { mask: typeof mask; document: typeof documentLib; stroke: typeof stroke; terrain: typeof terrain } };
   }
 }
 
@@ -102,7 +103,7 @@ export function App() {
     window.addEventListener('keydown', unlock, { capture: true });
 
     const r: Running = { engine, app, input, sound };
-    window.__oink = { ...r, store, lib: { mask, document: documentLib, stroke } };
+    window.__oink = { ...r, store, lib: { mask, document: documentLib, stroke, terrain } };
     setRunning(r);
     return () => {
       offZs();

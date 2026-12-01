@@ -42,6 +42,32 @@ export function isPigletSize(size: number): boolean {
   return size < PIGLET_SIZE;
 }
 
+/**
+ * Drawn loop diameter (m on the ground) → pig size. Piecewise so that small
+ * loops get a comfortable band of piglet sizes rather than a sliver, and
+ * the biggest pigs don't need a loop the size of the meadow.
+ */
+const LOOP_TO_SIZE: [number, number][] = [
+  [0.9, MIN_SIZE],
+  [2.0, 0.64],
+  [2.3, 0.7],
+  [3.2, 1.0],
+  [5.6, MAX_SIZE],
+];
+
+export function sizeFromLoop(diameter: number): number {
+  const k = LOOP_TO_SIZE;
+  if (diameter <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) {
+    if (diameter <= k[i][0]) {
+      const [d0, s0] = k[i - 1];
+      const [d1, s1] = k[i];
+      return s0 + ((diameter - d0) / (d1 - d0)) * (s1 - s0);
+    }
+  }
+  return MAX_SIZE;
+}
+
 /** Which build a drawn size gets: bigger circles make rounder pigs. */
 export function buildIndexFor(size: number): number {
   if (isPigletSize(size)) return 0;

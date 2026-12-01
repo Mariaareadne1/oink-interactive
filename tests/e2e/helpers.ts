@@ -1,17 +1,28 @@
 import type { Page } from '@playwright/test';
 
-export async function openMeadow(page: Page, query = 'empty'): Promise<void> {
+export async function openOink(page: Page, query = 'empty'): Promise<void> {
   await page.goto(query ? `/?${query}` : '/');
-  await page.waitForFunction(() => window.__meadow && !window.__meadow.store.get().loading, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.__oink && !window.__oink.store.get().loading, null, { timeout: 90_000, polling: 250 });
 }
 
-/** A loose sheep outline around (cx, cy), head bump on the right. */
-export function sheepStroke(cx: number, cy: number, s = 1): [number, number][] {
+/** Client (CSS px) position of a world point on the ground. */
+export async function toScreen(page: Page, x: number, z: number): Promise<[number, number]> {
+  return page.evaluate(([x, z]) => {
+    const o = window.__oink!;
+    const cam = o.engine.camera;
+    const rect = o.engine.canvas.getBoundingClientRect();
+    const y = o.lib.terrain.terrainHeight(x, z);
+    const v = cam.position.clone().set(x, y, z).project(cam);
+    return [rect.left + ((v.x + 1) / 2) * rect.width, rect.top + ((1 - v.y) / 2) * rect.height] as [number, number];
+  }, [x, z]);
+}
+
+/** A round loop of radius r (px) around a screen point, closed. */
+export function loop(cx: number, cy: number, r: number, squash = 0.8): [number, number][] {
   const pts: [number, number][] = [];
-  for (let i = 0; i <= 60; i++) {
-    const t = (i / 60) * Math.PI * 2;
-    const head = Math.exp(-((t - 5.6) ** 2) / 0.12);
-    pts.push([cx + (Math.cos(t) * 60 + head * 28) * s, cy + (Math.sin(t) * 34 - head * 22) * s]);
+  for (let i = 0; i <= 48; i++) {
+    const t = (i / 48) * Math.PI * 2;
+    pts.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r * squash]);
   }
   return pts;
 }
@@ -23,54 +34,41 @@ export async function drawStroke(page: Page, pts: [number, number][]): Promise<v
   await page.mouse.up();
 }
 
-export async function sheepIds(page: Page): Promise<string[]> {
-  return page.evaluate(() => window.__meadow!.store.doc.sheep.map((s) => s.id));
+export async function pigs(page: Page) {
+  return page.evaluate(() => window.__oink!.store.doc.pigs.map((p) => ({ ...p })));
 }
 
-export async function waitFormed(page: Page, id: string): Promise<void> {
-  await page.waitForFunction((i) => window.__meadow!.engine.flock.isFormed(i), id, { timeout: 60_000 });
-}
-
-/** Screen-space box of a sheep's visible body (CSS px). */
-export async function screenBox(page: Page, id: string) {
+/** Where the herd really has each pig right now. */
+export async function live(page: Page, id: string) {
   return page.evaluate((i) => {
-    const m = window.__meadow!;
-    const sheep = m.engine.flock.get(i)!.sheep!;
-    const b = sheep.bounds();
-    const cam = m.engine.camera;
-    const rect = m.engine.canvas.getBoundingClientRect();
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (let k = 0; k < 8; k++) {
-      const v = b.min.clone();
-      if (k & 1) v.x = b.max.x;
-      if (k & 2) v.y = b.max.y;
-      if (k & 4) v.z = b.max.z;
-      v.project(cam);
-      const sx = rect.left + ((v.x + 1) / 2) * rect.width;
-      const sy = rect.top + ((1 - v.y) / 2) * rect.height;
-      minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
-    }
-    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
+    const b = window.__oink!.engine.herd.brain(i);
+    return b ? { x: b.x, z: b.z, action: b.action, mud: b.coat.muddiness(), legs: b.coat.legs.FL.amount, motherId: b.motherId, lift: b.lift } : null;
   }, id);
+}
+
+export async function mudArea(page: Page): Promise<number> {
+  return page.evaluate(() => window.__oink!.lib.mask.mudArea(window.__oink!.engine.mudMask));
 }
 
 /** Render a PNG through the app's capture path and measure its pixels in the page. */
 export async function captureStats(page: Page) {
   return page.evaluate(async () => {
-    const blob = await window.__meadow!.engine.capturePNG(1);
+    const blob = await window.__oink!.engine.capturePNG(1);
     const bmp = await createImageBitmap(blob);
     const c = new OffscreenCanvas(bmp.width, bmp.height);
     const ctx = c.getContext('2d')!;
     ctx.drawImage(bmp, 0, 0);
     const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
-    let sum = 0, sumSq = 0, n = 0, paper = 0, grassGreen = 0;
-    for (let i = 0; i < d.length; i += 4 * 97) {
-      const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    let sum = 0, sumSq = 0, n = 0, grass = 0, pink = 0, mud = 0;
+    for (let i = 0; i < d.length; i += 4 * 37) {
+      const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
+      const l = (r + g + b) / 3;
       sum += l; sumSq += l * l; n++;
-      if (l > 215 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 30) paper++;
-      if (d[i + 1] > d[i] + 10 && d[i + 1] > d[i + 2] + 10) grassGreen++;
+      if (g > r + 10 && g > b + 10) grass++;
+      if (r > 200 && g > 110 && g < 190 && b > 100 && b < 180 && r - g > 40) pink++;
+      if (r > g + 12 && g > b && r < 120 && l < 90) mud++;
     }
     const mean = sum / n;
-    return { width: bmp.width, height: bmp.height, size: blob.size, mean, std: Math.sqrt(sumSq / n - mean * mean), paper: paper / n, grass: grassGreen / n };
+    return { width: bmp.width, height: bmp.height, size: blob.size, mean, std: Math.sqrt(sumSq / n - mean * mean), grass: grass / n, pink: pink / n, mud: mud / n };
   });
 }
