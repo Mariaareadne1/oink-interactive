@@ -34,18 +34,16 @@ const screen = (x, z) =>
 async function loop(x, z, rx, ms) {
   const [cx, cy] = await screen(x, z);
   const pts = [];
-  const n = 64;
-  for (let i = 0; i <= n + 3; i++) {
+  // each mouse move already costs about a frame, so the point count sets the drawing speed
+  const n = Math.max(20, Math.round(ms / 34));
+  for (let i = 0; i <= n + 2; i++) {
     const t = (i / n) * Math.PI * 2 + 0.4;
     const wob = 1 + Math.sin(t * 3 + 1) * 0.05 + Math.sin(t * 5) * 0.03;
     pts.push([cx + Math.cos(t) * rx * wob, cy + Math.sin(t) * rx * 0.78 * wob]);
   }
   await page.mouse.move(...pts[0]);
   await page.mouse.down();
-  for (const p of pts.slice(1)) {
-    await page.mouse.move(...p);
-    await sleep(ms / pts.length);
-  }
+  for (const p of pts.slice(1)) await page.mouse.move(...p);
   await page.mouse.up();
 }
 
@@ -55,13 +53,12 @@ async function brush(points, ms) {
   for (const [x, z] of points) sp.push(await screen(x, z));
   await page.mouse.move(...sp[0]);
   await page.mouse.down();
-  const steps = 40;
+  const steps = Math.max(8, Math.round(ms / 34));
   for (let i = 1; i <= steps; i++) {
     const f = (i / steps) * (sp.length - 1);
     const k = Math.min(sp.length - 2, Math.floor(f));
     const t = f - k;
     await page.mouse.move(sp[k][0] + (sp[k + 1][0] - sp[k][0]) * t, sp[k][1] + (sp[k + 1][1] - sp[k][1]) * t);
-    await sleep(ms / steps);
   }
   await page.mouse.up();
 }
@@ -79,18 +76,22 @@ async function drag(id, x, z, ms) {
   const [tx, ty] = await screen(x, z);
   await page.mouse.move(sx, sy);
   await page.mouse.down();
-  const n = Math.round(ms / 16);
+  const n = Math.max(8, Math.round(ms / 34));
   for (let i = 1; i <= n; i++) {
     const t = i / n, e = t * t * (3 - 2 * t);
     await page.mouse.move(sx + (tx - sx) * e, sy + (ty - sy) * e - Math.sin(t * Math.PI) * 40);
-    await sleep(16);
   }
   await page.mouse.up();
+  // park the cursor off the tile so no hover outline lingers on her
+  await page.mouse.move(w - 20, h - 20);
   await page.evaluate(() => window.__oink.store.set({ selectedId: null }));
 }
 
 const ids = () => page.evaluate(() => window.__oink.store.doc.pigs.map((p) => p.id));
 
+// sound starts only after a real gesture: a click on the paper, well away from the tile
+await page.mouse.click(24, h - 24);
+await page.waitForTimeout(900);
 await page.evaluate(() => {
   const o = window.__oink;
   o.store.set({ uiHidden: true });
@@ -102,23 +103,23 @@ await page.evaluate(() => {
 });
 
 // the puddle by the stream is at (-6.4, 5.6); the stream runs at x ≈ -9.7 there
-await sleep(1800);
-await loop(-3.2, 4.0, 70, 1100); // a big round pig
-await sleep(700);
+await sleep(1200);
+await loop(-3.2, 4.0, 70, 1000); // a big round pig
+await sleep(500);
 const [mum] = await ids();
-await loop(-1.0, 6.0, 20, 450); // two tiny circles: her piglets
+await loop(-1.0, 6.0, 20, 500); // two tiny circles: her piglets
 await sleep(150);
-await loop(-1.2, 2.4, 19, 450);
-await sleep(600);
+await loop(-1.2, 2.4, 19, 500);
+await sleep(400);
 await page.evaluate(() => window.__oink.store.set({ tool: 'mud' }));
 await brush([[-5.6, 3.6], [-4.6, 4.6], [-5.2, 5.4], [-4.2, 6.2]], 900); // widen the puddle towards them
 await brush([[-4.4, 3.8], [-3.6, 5.0], [-4.0, 6.6]], 700);
 await page.evaluate(() => window.__oink.store.set({ tool: 'draw' }));
 await sleep(300);
 await drag(mum, -5.4, 5.0, 1100); // plop!
-await sleep(1300);
+await sleep(900);
 await page.evaluate((id) => window.__oink.engine.herd.herd.command(id, 'roll'), mum);
-await sleep(4600); // she wallows; the piglets trot in after her and copy
+await sleep(3800); // she wallows; the piglets trot in after her and copy
 // off through the stream: she wades across and comes out pink
 await page.evaluate((id) => {
   const o = window.__oink, b = o.engine.herd.brain(id), z = b.z;
@@ -129,7 +130,7 @@ await page.waitForFunction((id) => {
   const b = window.__oink.engine.herd.brain(id);
   return b.x < window.__oink.lib.terrain.streamX(b.z) - 1.6;
 }, mum, { timeout: 20000 }).catch(() => console.log('(she took her time in the stream)'));
-await sleep(2200);
+await sleep(1300);
 const stats = await page.evaluate((id) => ({ mud: window.__oink.engine.herd.brain(id).coat.muddiness() }), mum);
 console.log('mum muddiness at the end', stats.mud.toFixed(2));
 await page.evaluate(() => window.__finishDemo());

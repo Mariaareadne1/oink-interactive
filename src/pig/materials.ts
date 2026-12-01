@@ -156,9 +156,10 @@ vec4 mudCoat(vec3 col, vec3 N, vec3 V, vec3 world, vec3 rest, float a, float w, 
   vec3 m = paintLight(albedo, N, sunVis, 1.0, 0.2);
   // wet mud shines: quantised dabs of pale light
   vec3 H = normalize(uSunDir + V);
-  float spec = pow(max(dot(N, H), 0.0), 36.0) * w * 2.0;
-  float dab = smoothstep(0.3, 0.5, spec) * 0.7 + smoothstep(0.75, 0.95, spec) * 0.3;
-  m = mix(m, srgb(vec3(0.97, 0.91, 0.82)), dab * sunVis * 0.85);
+  // broken up by the smear pattern so a broad round belly gets several small dabs, not one blob
+  float spec = pow(max(dot(N, H), 0.0), 56.0) * w * 2.4 * (0.35 + 0.65 * smoothstep(0.2, 0.8, smear * 0.5 + 0.5));
+  float dab = smoothstep(0.45, 0.6, spec) * 0.7 + smoothstep(0.8, 0.95, spec) * 0.3;
+  m = mix(m, srgb(vec3(0.97, 0.91, 0.82)), dab * sunVis * 0.75);
   return vec4(mix(col, m, cover), cover);
 }
 `;

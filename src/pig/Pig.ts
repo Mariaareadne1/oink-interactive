@@ -62,7 +62,12 @@ export interface PigFrame {
   /** World acceleration (m/s²) for the soft-body springs. */
   ax: number;
   az: number;
+  /** 1 when standing on the ground (not carried or falling): legs then reach for it. */
+  grounded?: number;
 }
+
+/** Share of the ground's slope the body leans into (the legs take up the rest). */
+const SLOPE_FOLLOW = 0.7;
 
 /**
  * One pig's look: a rig of groups driven by a pose, the shared mesh of its
@@ -84,6 +89,9 @@ export class Pig {
   private readonly eyes: THREE.Mesh[] = [];
   private readonly tail = new THREE.Group();
   private readonly legs = {} as Record<LegId, THREE.Group>;
+  /** Ground height in world space; when set, standing pigs fit their legs to it. */
+  ground: ((x: number, z: number) => number) | null = null;
+  private readonly legReach: Record<LegId, number> = { FL: 1, FR: 1, HL: 1, HR: 1 };
   private readonly casters: THREE.Mesh[] = [];
   private readonly coatData: Uint8Array;
   private readonly coatTexture: THREE.DataTexture;
@@ -236,8 +244,9 @@ export class Pig {
     const tucked = a.radii[1] * 0.98 + 0.01;
     const lowCentre = Math.abs(p.roll) > 0.05 ? Math.max(lying, tucked * Math.cos(p.roll) ** 2) : tucked;
     const centre = a.centreY + (lowCentre - a.centreY) * p.lie + p.bodyY;
-    this.bodyPivot.position.set(0, centre, 0);
-    this.bodyPivot.rotation.set(p.roll, p.wiggle, p.pitch);
+    const fit = this.fitGround(f, p);
+    this.bodyPivot.position.set(0, centre + fit.lift, 0);
+    this.bodyPivot.rotation.set(p.roll + fit.roll, p.wiggle, p.pitch + fit.pitch);
 
     const sq = p.squash + 0.01 * p.breathe;
     this.squash.scale.set(1 + sq * 0.4, 1 - sq, 1 + sq * 0.5);
@@ -292,8 +301,44 @@ export class Pig {
       const swing = p[hip.id];
       const fold = p.tuck;
       g.rotation.set(side * p.splay * 0.9, 0, swing + (hip.front ? -1 : 1) * fold * 1.1);
-      g.scale.set(1, 1 - 0.35 * fold, 1);
+      g.scale.set(1, (1 - 0.35 * fold) * this.legReach[hip.id], 1);
     }
+  }
+
+  /**
+   * Standing on a slope (the worn path, the stream bank): lean the body part
+   * of the way into it and stretch or shorten each leg to meet its own patch
+   * of ground, so no trotter hovers or sinks into the grass.
+   */
+  private fitGround(f: PigFrame, p: Pose): { pitch: number; roll: number; lift: number } {
+    const a = this.anatomy;
+    const stand = (f.grounded ?? 0) * (1 - p.lie) * Math.max(0, 1 - Math.abs(p.roll) * 3) * (1 - p.tuck);
+    for (const id of LEG_IDS) this.legReach[id] = 1;
+    if (!this.ground || stand < 0.01) return { pitch: 0, roll: 0, lift: 0 };
+    const k = this.scale;
+    const c = Math.cos(f.heading);
+    const s = Math.sin(f.heading);
+    const g0 = this.ground(f.x, f.z);
+    // ground under each trotter relative to under the middle, in pig units
+    const d = a.hips.map((h) => (this.ground!(f.x + (h.x * c + h.z * s) * k, f.z + (-h.x * s + h.z * c) * k) - g0) / k);
+    const front = a.hips.map((h, i) => (h.front ? d[i] : NaN)).filter((v) => !Number.isNaN(v));
+    const back = a.hips.map((h, i) => (h.front ? NaN : d[i])).filter((v) => !Number.isNaN(v));
+    const right = a.hips.map((h, i) => (h.z > 0 ? d[i] : NaN)).filter((v) => !Number.isNaN(v));
+    const left = a.hips.map((h, i) => (h.z > 0 ? NaN : d[i])).filter((v) => !Number.isNaN(v));
+    const avg = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+    const span = a.hips[0].x - a.hips[2].x;
+    const width = a.hips[1].z - a.hips[0].z;
+    const pitch = Math.atan2(avg(front) - avg(back), span) * SLOPE_FOLLOW * stand;
+    const roll = -Math.atan2(avg(right) - avg(left), width) * SLOPE_FOLLOW * stand;
+    const lift = avg(d) * stand;
+    const L = a.legBottom;
+    a.hips.forEach((h, i) => {
+      // where the tilted body has already put this trotter, and what's left for the leg
+      const placed = lift + h.x * Math.sin(pitch) - h.z * Math.sin(roll);
+      const err = (d[i] * stand - placed);
+      this.legReach[h.id] = Math.max(0.55, Math.min(1.6, (L - err) / L));
+    });
+    return { pitch, roll, lift };
   }
 
   /** World-space bounds of the visible pig (for overlays and tests). */

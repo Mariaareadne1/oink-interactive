@@ -142,6 +142,50 @@ test.describe('OINK', () => {
     expect(Math.hypot(doc.x - 0.6, doc.z - 2.4)).toBeLessThan(1.5);
   });
 
+  test('trotters meet the ground, even across the sunken path', async ({ page }) => {
+    await openOink(page, 'empty');
+    const spots = [[3, -3], [12, 4], [-4, 6]];
+    await page.evaluate((spots) => {
+      const o = window.__oink!;
+      let d = o.store.doc;
+      const px = o.lib.terrain.pathX(0);
+      [...spots, [px, 0]].forEach(([x, z], i) => {
+        d = o.lib.document.addPig(d, { id: `g${i}`, seed: 7 + i, size: [0.5, 1, 1.2, 1.45][i], x, z, heading: i * 0.9 });
+      });
+      o.store.commit(d);
+    }, spots);
+    await page.waitForFunction(() => [0, 1, 2, 3].every((i) => window.__oink!.engine.herd.view(`g${i}`)), null, { polling: 250 });
+    await page.evaluate(() => {
+      for (let i = 0; i < 4; i++) {
+        const b = window.__oink!.engine.herd.brain(`g${i}`)!;
+        b.age = 1;
+        b.start('idle', 1e9, { commanded: true });
+      }
+    });
+    await page.waitForTimeout(1200);
+    const gaps = await page.evaluate(() => {
+      const o = window.__oink!;
+      const out: number[] = [];
+      for (let i = 0; i < 4; i++) {
+        const pig = o.engine.herd.view(`g${i}`)! as unknown as { root: { updateMatrixWorld(f: boolean): void }; legs: Record<string, { children: { isMesh?: boolean; geometry: { attributes: { position: { count: number } } }; matrixWorld: unknown }[] }> };
+        pig.root.updateMatrixWorld(true);
+        for (const g of Object.values(pig.legs)) {
+          const leg = g.children.find((c) => c.isMesh)! as unknown as { geometry: { attributes: { position: unknown } }; matrixWorld: unknown };
+          const pos = leg.geometry.attributes.position as { count: number; getX(k: number): number };
+          const V = o.engine.camera.position.constructor as new () => { fromBufferAttribute(a: unknown, k: number): { applyMatrix4(m: unknown): { x: number; y: number; z: number } } };
+          let lo = { x: 0, y: Infinity, z: 0 };
+          for (let k = 0; k < pos.count; k++) {
+            const v = new V().fromBufferAttribute(pos, k).applyMatrix4(leg.matrixWorld);
+            if (v.y < lo.y) lo = { x: v.x, y: v.y, z: v.z };
+          }
+          out.push(lo.y - o.lib.terrain.terrainHeight(lo.x, lo.z));
+        }
+      }
+      return out;
+    });
+    for (const g of gaps) expect(Math.abs(g)).toBeLessThan(0.04);
+  });
+
   test('undo, redo, clear and reload keep the meadow', async ({ page }) => {
     await openOink(page, 'empty');
     const [x, y] = await toScreen(page, 7, -4);

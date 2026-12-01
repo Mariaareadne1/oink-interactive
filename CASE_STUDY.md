@@ -46,14 +46,36 @@ A linear "diameter ÷ pig length" mapping left only a ~5 px band of loop sizes t
 ### Piglets
 A piglet keeps a mother id. Each step it targets a slot behind the pig in front of it (mum, or its older sister) with a little sideways sway, which is what makes the wobbly line. Short legs, so it scurries: its pace is always a good bit quicker than mum's actual speed when it is behind. When mum starts a copyable action (roll, graze, nap, shake) each piglet schedules the same action 0.4 s + 0.3 s × its place in line later — the "beat later". Orphans attach to the first grown pig that passes within 2.4 m.
 
+### Standing on uneven ground
+The worn path is a groove and the stream has banks, so a level body on fixed legs left trotters hovering or buried by up to 15 cm. Each frame a standing pig samples the ground under all four trotters, leans its body 70 % of the way into the slope, and stretches or shortens each leg for the rest. Measured afterwards, every trotter sits within about 1 cm of the ground; an end-to-end test keeps it that way.
+
 ### The coat
 Each pig carries a 48 × 24 latitude/longitude mask (amount + wetness) sampled by the direction from the body centre to each vertex's rest position. Lying or rolling coats texels facing the ground; walking cakes the legs and spatters the low belly; splats leave spots. Wet mud dries over ~45 s (dark and glossy → lighter, matte and crackled), then flakes away texel by texel at varied rates so it breaks up in bits. The stream rinses it exponentially and the pig gives a happy shake that throws droplets.
 
 ## Testing
 
 - **Unit (Vitest)** — stroke analysis, loop → size mapping, mud stamping, merging, blocked path/stream/edge, area cap, mask encoding, document validation (hostile ids, clamping, missing mothers, caps), undo/redo of pigs and mud strokes, coat accumulate/dry/flake/rinse/shake, herd determinism, piglet attachment, following and copying, wallowing, stream rinse, reduced motion, leaving.
-- **End to end (Playwright, Chromium with Metal ANGLE)** — renders; loop → pig at the drawn place and size; open scribble refused; piglet adoption and following; mud brush paints, merges, skips the path, undoes and redoes; R/G/W/N change the real simulation state and Remove trots off; drag-and-drop into mud muddies the trotters; undo/redo/clear/reload; PNG download; sound toggle remembered across reloads; 24 pigs + 12 puddles; reduced motion; touch drawing. Run against both the dev server and the production build.
+- **Mesh** — every build's body is watertight (no edge used by only one triangle), and plumper builds really are rounder. This test exists because the plumpest pig's back once poked out of its meshing grid and rendered with a hole in it.
+- **End to end (Playwright, Chromium with Metal ANGLE)** — renders; loop → pig at the drawn place and size; open scribble refused; piglet adoption and following; mud brush paints, merges, skips the path, undoes and redoes; R/G/W/N change the real simulation state and Remove trots off; drag-and-drop into mud muddies the trotters; trotters meet the ground on the sunken path; undo/redo/clear/reload; PNG download; sound toggle remembered across reloads; 24 pigs + 12 puddles; reduced motion; touch drawing. Run against both the dev server and the production build.
+
+## Visual QA, and what it caught
+
+Every change to the pig or the mud was looked at, not just tested: four-angle close-ups (`scripts/inspect.mjs`), gallery stills at the game camera (`scripts/gallery.mjs`) and the demo's frames (`scripts/verify-recording.mjs`). Looking caught things no assertion would have:
+
+- **A hole in the biggest pig's back**: the plumpest build bulged past its meshing grid → bigger grid margins, plus the watertight test above.
+- **Cream ovals on a pig lying on her back**: the trotter soles were flat discs, so each one lit up with the full gloss highlight at once → rounded toes.
+- **One big cream blob on a muddy belly**: the wet-mud gloss was too broad on a round surface → tighter highlights, broken up by the mud's smear pattern into small dabs.
+- **Thin slab ears**: → cupped, fleshy leaves, thicker at the root.
+- **A blue outline that stayed on a pig in the demo**: the hover highlight, because the scripted cursor was left over her → the demo moves the cursor away.
+
+## The demo
+
+`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the puddle by the stream is widened with the brush; she's dropped in — plop — and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 20.6 s, 1920 × 1080 at ~58 fps, stereo Opus audio (peaks at −5.7 dB). A 1280 × 720 copy is in `docs/media/`.
 
 ## What is not done
 
-*(kept honest — see PROGRESS.md for the live list)*
+- **Not deployed.** The brief asked for `npx vercel --prod` only after the owner says so.
+- **Sound is checked by measurement, not by ear.** The demo's audio track is present, not silent and not clipping, but no one has listened to it in this build; tuning the oinks is the obvious next pass.
+- **Pigs are small at the game camera.** At 1440 × 900 a grown pig is about 40–60 px long; the silhouette reads, but faces and ears are only legible in close-up. Same scale as MEADOW's sheep, kept on purpose.
+- **Mobile is drawn but lightly tested**: touch drawing has an end-to-end test; the portrait framing (inherited from MEADOW) puts a cloud over the stream.
+- **Slow first loads under heavy machine load** were seen during testing (dev server, and once against the production build, while other apps had the machine at a load average of 20–30). The worker fallback means pigs always appear eventually; the root cause of the stalls isn't pinned down.

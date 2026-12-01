@@ -189,6 +189,7 @@ export class PigManager {
     const geo = readyBuild(b.build);
     if (!geo) return;
     const pig = new Pig(b.id, b.seed, b.scale, b.anatomy, geo, this.world);
+    pig.ground = terrainHeight;
     pig.reduced = this.herd.reduced;
     pig.updateCoat(b.coat, 0, true);
     state.pig = pig;
@@ -334,7 +335,7 @@ export class PigManager {
     // sink a little into deep mud
     const sink = b.lift > 0.01 ? 0 : 0.05 * b.scale * Math.max(0, b.mudDepth - 0.45);
     const y = terrainHeight(b.x, b.z) + b.lift - sink;
-    pig.applyFrame({ x: b.x, y, z: b.z, heading: b.heading, pose, lie: pose.lie, ax: clampAcc(ax), az: clampAcc(az) }, dt);
+    pig.applyFrame({ x: b.x, y, z: b.z, heading: b.heading, pose, lie: pose.lie, ax: clampAcc(ax), az: clampAcc(az), grounded: b.lift > 0.01 || b.held ? 0 : 1 }, dt);
     pig.setPop(b.age / POP_TIME);
     pig.setFade(b.fade);
     pig.setHighlight(b.id === this.selected ? 1 : b.id === this.hovered ? 0.5 : 0);
