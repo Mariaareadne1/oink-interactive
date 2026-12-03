@@ -70,7 +70,7 @@ Every change to the pig or the mud was looked at, not just tested: four-angle cl
 
 ## The demo
 
-`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the puddle by the stream is widened with the brush; she's dropped in — plop — and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 20.6 s, 1920 × 1080 at ~58 fps, stereo Opus audio (peaks at −5.7 dB). A 1280 × 720 copy is in `docs/media/`.
+`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the puddle by the stream is widened with the brush; she's dropped in — plop — and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 20.7 s, 1920 × 1080 at ~59 fps, stereo Opus audio (peaks at −7.2 dB). A 1280 × 720 copy is in `docs/media/`.
 
 ## What is not done
 

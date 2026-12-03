@@ -191,10 +191,10 @@ export function startingMask(): MudMask {
     stampMud(m, [{ x, z, radius: r, strength: 1 }]);
     stampMud(m, lobes.map(([dx, dz, rr]) => ({ x: x + dx, z: z + dz, radius: rr, strength: 1 })));
   };
-  blob(0.6, 2.4, 1.7, [[1.2, 0.5, 1.2], [-1.0, -0.4, 1.1], [0.3, -0.9, 0.9]]); // the big wallow, centre
-  blob(-6.4, 5.6, 1.3, [[0.9, -0.3, 0.9], [-0.4, 0.7, 0.8]]); // by the stream
-  blob(10.6, 6.6, 1.1, [[-0.7, 0.4, 0.8]]); // near the front right
-  blob(-1.6, -7.4, 0.9, [[0.8, 0.2, 0.6]]); // a small one far off
+  blob(0.0, 2.2, 2.7, [[1.9, 0.8, 1.9], [-1.6, -0.6, 1.8], [0.5, -1.4, 1.4]]); // the big wallow, centre
+  blob(-6.0, 5.6, 2.1, [[1.4, -0.5, 1.4], [-0.6, 1.1, 1.3]]); // by the stream
+  blob(10.4, 6.4, 1.75, [[-1.1, 0.6, 1.3]]); // near the front right
+  blob(-1.6, -7.2, 1.45, [[1.3, 0.3, 0.95]]); // a smaller one far off
   return m;
 }
 

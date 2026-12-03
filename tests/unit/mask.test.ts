@@ -78,6 +78,16 @@ describe('patches', () => {
     for (const p of patches) for (const [x, z] of p.spots) expect(isMudBlocked(x, z)).toBe(false);
   });
 
+  test('the starting puddles are roomy, with space left to paint', () => {
+    // Arrange: areas in m² (they were once 8.4, 4.4, 2.8 and 1.8, which looked lost on the tile)
+    const areas = findPatches(startingMask()).map((p) => p.area);
+    const total = areas.reduce((sum, a) => sum + a, 0);
+    // Assert
+    expect(areas[0]).toBeGreaterThan(18);
+    expect(areas[areas.length - 1]).toBeGreaterThan(4);
+    expect(total).toBeLessThan(MAX_MUD_AREA * 0.5);
+  });
+
   test('patches are sorted largest first', () => {
     const areas = findPatches(startingMask()).map((p) => p.area);
     expect([...areas].sort((a, b) => b - a)).toEqual(areas);
