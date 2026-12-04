@@ -1,4 +1,5 @@
 import { fbm2, noise2 } from './noise';
+import { isUnderBale, pushOutOfBales } from './farmLayout';
 
 /**
  * The meadow is a painted tile of countryside — 36 × 28 m of rolling fields
@@ -62,12 +63,21 @@ export const MEADOW_BOUNDS = {
   streamClearance: STREAM_HALF_WIDTH + 0.55,
 };
 
+/** How far a pig's centre stays from a hay bale's footprint. */
+export const PIG_CLEARANCE = 0.35;
+
 export function isInMeadow(x: number, z: number): boolean {
   if (Math.abs(x) > MEADOW_BOUNDS.halfX || Math.abs(z) > MEADOW_BOUNDS.halfZ) return false;
+  if (isUnderBale(x, z, PIG_CLEARANCE)) return false;
   return Math.abs(x - streamX(z)) >= MEADOW_BOUNDS.streamClearance;
 }
 
 export function clampToMeadow(x: number, z: number): [number, number] {
+  const [sx, sz] = clampAwayFromStream(x, z);
+  return pushOutOfBales(sx, sz, PIG_CLEARANCE, MEADOW_BOUNDS);
+}
+
+function clampAwayFromStream(x: number, z: number): [number, number] {
   let cx = Math.min(MEADOW_BOUNDS.halfX, Math.max(-MEADOW_BOUNDS.halfX, x));
   const cz = Math.min(MEADOW_BOUNDS.halfZ, Math.max(-MEADOW_BOUNDS.halfZ, z));
   const sx = streamX(cz);

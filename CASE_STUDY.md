@@ -2,7 +2,7 @@
 
 *Draw a pig, paint some mud, let it wallow.*
 
-OINK is MEADOW's closest sibling: the same painted 36 × 28 m tile on cream paper, the same camera, light, pen line and interface — with soft pink pigs instead of sheep, and mud. The farm itself is its own: warmer, yellower fields in a different pattern, with the river down the right side and the path down the left. You draw a round loop and it puffs into a pig; the size of the loop decides how big and how round she is. Draw a tiny loop near her and it becomes her piglet, trotting behind in a wobbly line and copying what she does a beat later. Paint mud with the brush, and the pigs go and find it.
+OINK is MEADOW's closest sibling: the same painted 36 × 28 m tile on cream paper, the same camera, light, pen line and interface — with soft pink pigs instead of sheep, and mud. The farm itself is its own: warmer, yellower fields in a different pattern, with the river down the right side and the path down the left, a split-rail fence round the back and sides (pigs leave through the open front), and hay bales on the golden fields that pigs walk round and mud won't cover. An afternoon light (L) lowers the sun to the right and warms it, so the shadows run long. You draw a round loop and it puffs into a pig; the size of the loop decides how big and how round she is. Draw a tiny loop near her and it becomes her piglet, trotting behind in a wobbly line and copying what she does a beat later. Paint mud with the brush, and the pigs go and find it.
 
 ## What it had to feel like
 
@@ -46,6 +46,12 @@ A linear "diameter ÷ pig length" mapping left only a ~5 px band of loop sizes t
 ### Outlines fill in
 People draw a puddle by drawing its edge. When a Mud brush stroke comes back round near where it started (within 1.2 m, or 30 % of its size), goes at least 3 m round and encloses more than 1.2 m², everything inside is filled with mud on release — still skipping the path, the stream and the edge, and still inside the 200 m² cap. A half-loop or a squiggle stays a stroke. The fill is part of the same stroke, so one undo takes the whole puddle back.
 
+### Recording a demo
+The toolbar's red dot starts filming and the same button, now a red stop button with a running clock, ends it. The recorder never films the page: each frame it draws the WebGL canvas and the pen-line SVG into a 2D canvas and records that with `MediaRecorder` (MP4/H.264 where the browser can, else WebM), with the app's sound mixed in. So the wordmark, hints, toolbar and selection box can't end up in the video, and the toolbar can stay on screen to stop it and to switch tools mid-take. The pigs' blue hover and selection glow is drawn in WebGL, so it is switched off while filming. The sound track is cloned for each recording, so stopping one doesn't silence the app. A forgotten recording stops itself at 5 minutes (about 450 MB at 12 Mbit/s).
+
+### Afternoon light
+The light rig is one set of shared uniforms (sun direction and colour, shade colour, paper), and the shadow map is redrawn from the sun every frame, so a second preset is just different numbers: the sun at about 25° instead of 48°, from the right instead of the left, peach instead of white, with lilac-rose shade and warmer paper. A unit test keeps the midday preset identical to the original light and checks the afternoon shadows are more than twice as long as the things casting them.
+
 ### Piglets
 A piglet keeps a mother id. Each step it targets a slot behind the pig in front of it (mum, or its older sister) with a little sideways sway, which is what makes the wobbly line. Short legs, so it scurries: its pace is always a good bit quicker than mum's actual speed when it is behind. When mum starts a copyable action (roll, graze, nap, shake) each piglet schedules the same action 0.4 s + 0.3 s × its place in line later — the "beat later". Orphans attach to the first grown pig that passes within 2.4 m.
 
@@ -57,9 +63,9 @@ Each pig carries a 48 × 24 latitude/longitude mask (amount + wetness) sampled b
 
 ## Testing
 
-- **Unit (Vitest)** — stroke analysis, loop → size mapping, mud stamping, merging, blocked path/stream/edge, area cap, mask encoding, document validation (hostile ids, clamping, missing mothers, caps), undo/redo of pigs and mud strokes, coat accumulate/dry/flake/rinse/shake, herd determinism, piglet attachment, following and copying, wallowing, stream rinse, reduced motion, leaving.
+- **Unit (Vitest)** — stroke analysis, loop → size mapping, mud stamping, merging, blocked path/stream/edge, area cap, mask encoding, document validation (hostile ids, clamping, missing mothers, caps), undo/redo of pigs and mud strokes, coat accumulate/dry/flake/rinse/shake, herd determinism, piglet attachment, following and copying, wallowing, stream rinse, reduced motion, leaving; hay bales and fences placed clear of the path, stream and puddles, pigs walking round bales and never through them, no mud under a bale; the light presets; the recorder's format choice and clock.
 - **Mesh** — every build's body is watertight (no edge used by only one triangle), and plumper builds really are rounder. This test exists because the plumpest pig's back once poked out of its meshing grid and rendered with a hole in it.
-- **End to end (Playwright, Chromium with Metal ANGLE)** — renders; loop → pig at the drawn place and size; open scribble refused; piglet adoption and following; mud brush paints, merges, skips the path, undoes and redoes; a drawn outline fills in; R/G/W/N change the real simulation state and Remove trots off; drag-and-drop into mud muddies the trotters; trotters meet the ground on the sunken path; undo/redo/clear/reload; PNG download; sound toggle remembered across reloads; 24 pigs + 12 puddles; reduced motion; touch drawing. Run against both the dev server and the production build.
+- **End to end (Playwright, Chromium with Metal ANGLE)** — renders; loop → pig at the drawn place and size; open scribble refused; piglet adoption and following; mud brush paints, merges, skips the path, undoes and redoes; a drawn outline fills in; R/G/W/N change the real simulation state and Remove trots off; drag-and-drop into mud muddies the trotters; trotters meet the ground on the sunken path; undo/redo/clear/reload; PNG download from the menu; the record button films until clicked again and downloads a video while the wordmark is hidden; L switches to afternoon light and it is remembered; sound toggle remembered across reloads; 24 pigs + 12 puddles; reduced motion; touch drawing. Run against both the dev server and the production build.
 
 ## Visual QA, and what it caught
 
@@ -73,7 +79,7 @@ Every change to the pig or the mud was looked at, not just tested: four-angle cl
 
 ## The demo
 
-`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the big puddle is widened towards them with the brush; she's dropped in and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 22.4 s, 1920 × 1080 at ~49 fps, stereo Opus audio (peaks at −14.9 dB). A 1280 × 720 copy is in `docs/media/`.
+`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app record button): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the big puddle is widened towards them with the brush; she's dropped in and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 22.2 s, 1920 × 1080 at ~56 fps, stereo Opus audio (peaks at −14.7 dB). A 1280 × 720 copy is in `docs/media/`.
 
 ## What is not done
 
@@ -81,4 +87,5 @@ Every change to the pig or the mud was looked at, not just tested: four-angle cl
 - **Sound is checked by measurement, not by ear.** The only sound is an oink (piglets oink higher); the squelches, snorts and splashes were taken out. The demo's audio track is present and not clipping, but no one has listened to the new oink yet.
 - **Pigs are small at the game camera.** At 1440 × 900 a grown pig is about 40–60 px long; the silhouette reads, but faces and ears are only legible in close-up. Same scale as MEADOW's sheep, kept on purpose.
 - **Mobile is drawn but lightly tested**: touch drawing has an end-to-end test; the portrait framing (inherited from MEADOW) puts a cloud over the stream.
+- **Recording frame rate depends on the machine.** The demo film came out at ~56 fps; a headless check of the record button at full resolution managed only ~9 fps. In a normal browser window it should be close to the demo's, but long recordings on slow machines will be choppy.
 - **Slow first loads under heavy machine load** were seen during testing (dev server, and once against the production build, while other apps had the machine at a load average of 20–30). The worker fallback means pigs always appear eventually; the root cause of the stalls isn't pinned down.

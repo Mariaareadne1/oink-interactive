@@ -58,6 +58,10 @@ await p.waitForTimeout(800);
 await still(p, '06-nap-and-graze', `${cmd('nap', 'nap')} ${cmd('graze', 'graze')}`, 240);
 await p.close();
 
+p = await open('showcase');
+await still(p, '08-afternoon', `o.app.setLight('afternoon');`, 240);
+await p.close();
+
 p = await open('showcase', 390, 844);
 await still(p, '07-mobile', '', 60, true);
 await p.close();

@@ -25,14 +25,26 @@ export interface Recording {
 }
 
 export interface RecordOptions {
+  /** Upper limit on the length; `until` normally ends it sooner. */
   seconds: number;
   fps?: number;
   /** SVG holding the ink paths to draw over the scene. */
   ink?: SVGSVGElement | null;
   /** Sound to record alongside (the app's procedural audio). */
   audio?: MediaStream | null;
-  /** Resolves early when it settles (for scripted demos). */
+  /** Ends the recording when it settles (the stop button, or a scripted demo). */
   until?: Promise<unknown>;
+  videoBitsPerSecond?: number;
+}
+
+export const DEFAULT_VIDEO_BITRATE = 12_000_000;
+/** A recording left running stops itself here (about 450 MB at the default bitrate). */
+export const MAX_RECORDING_SECONDS = 5 * 60;
+
+/** 0:07, 1:42 — elapsed time for the record button and the saved-clip toast. */
+export function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 function drawInk(ctx: CanvasRenderingContext2D, ink: SVGSVGElement, scale: number, origin: DOMRect): void {
@@ -88,8 +100,9 @@ export async function recordCanvas(canvas: HTMLCanvasElement, options: RecordOpt
   requestAnimationFrame(() => (raf = requestAnimationFrame(frame)));
 
   const stream = out.captureStream(fps);
-  for (const track of options.audio?.getAudioTracks() ?? []) stream.addTrack(track);
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 18_000_000 });
+  // clones, so stopping this recording leaves the app's own sound track running
+  for (const track of options.audio?.getAudioTracks() ?? []) stream.addTrack(track.clone());
+  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: options.videoBitsPerSecond ?? DEFAULT_VIDEO_BITRATE });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data);
@@ -100,7 +113,9 @@ export async function recordCanvas(canvas: HTMLCanvasElement, options: RecordOpt
   });
   const started = performance.now();
   recorder.start(250);
-  await Promise.race([new Promise((r) => setTimeout(r, options.seconds * 1000)), options.until ?? new Promise(() => {})]);
+  let cap = 0;
+  await Promise.race([new Promise((r) => (cap = window.setTimeout(r, options.seconds * 1000))), options.until ?? new Promise(() => {})]);
+  window.clearTimeout(cap);
   recorder.stop();
   await stopped;
   cancelAnimationFrame(raf);

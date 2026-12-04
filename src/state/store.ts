@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { amend, commit, createHistory, redo, undo, type History } from './history';
 import type { OinkDoc } from './document';
+import type { LightMode } from '../scene/lighting';
 
 /** Minimal external store: React reads it through useSyncExternalStore. */
 
@@ -16,6 +17,7 @@ export interface AppState {
   readonly loading: boolean;
   readonly recording: boolean;
   readonly muted: boolean;
+  readonly light: LightMode;
   readonly fatal: string | null;
 }
 
@@ -31,6 +33,7 @@ export class Store {
       history: createHistory(doc),
       selectedId: null,
       muted: false,
+      light: 'day',
       tool: 'draw',
       hasDrawn: false,
       uiHidden: false,

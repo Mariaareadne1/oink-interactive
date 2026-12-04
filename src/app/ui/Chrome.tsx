@@ -5,6 +5,7 @@ import { canRedo, canUndo } from '../../state/history';
 import { showcaseDoc } from '../../state/document';
 import { exportDocFile, importDocFile } from '../../state/persistence';
 import { Icon } from './icons';
+import { formatClock } from '../../capture/recorder';
 
 interface ChromeProps {
   app: OinkApp;
@@ -20,6 +21,8 @@ const SHORTCUTS: [string, string][] = [
   ['Remove', 'Delete'],
   ['Undo · Redo', '⌘Z · ⇧⌘Z'],
   ['Deselect / cancel', 'Esc'],
+  ['Afternoon light', 'L'],
+  ['Start / stop filming', 'the red dot'],
   ['Hide interface', 'H'],
 ];
 
@@ -33,6 +36,7 @@ export function Chrome({ app, onCapture, onRecord }: ChromeProps) {
   const toast = useAppState(store, (s) => s.toast);
   const loading = useAppState(store, (s) => s.loading);
   const recording = useAppState(store, (s) => s.recording);
+  const light = useAppState(store, (s) => s.light);
   const [panel, setPanel] = useState<'none' | 'help' | 'menu'>('none');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -63,8 +67,9 @@ export function Chrome({ app, onCapture, onRecord }: ChromeProps) {
     if (action === 'export') exportDocFile(store.doc);
     if (action === 'import') fileRef.current?.click();
     if (action === 'hide') store.set({ uiHidden: true });
-    if (action === 'record') onRecord();
+    if (action === 'capture') onCapture();
     if (action === 'sound') toggleSound();
+    if (action === 'light') app.setLight(light === 'day' ? 'afternoon' : 'day');
   };
 
   return (
@@ -96,7 +101,8 @@ export function Chrome({ app, onCapture, onRecord }: ChromeProps) {
       {panel === 'menu' && (
         <section className="panel menu" aria-label="Menu">
           <button onClick={() => runMenu('showcase')}>Showcase arrangement</button>
-          <button onClick={() => runMenu('record')} disabled={recording}>Record 12-second clip</button>
+          <button onClick={() => runMenu('capture')}>Save image</button>
+          <button onClick={() => runMenu('light')} role="menuitemcheckbox" aria-checked={light === 'afternoon'}>{light === 'afternoon' ? '✓ ' : ''}Afternoon light <kbd>L</kbd></button>
           <button onClick={() => runMenu('hide')}>Hide interface <kbd>H</kbd></button>
           <hr />
           <button onClick={() => runMenu('export')}>Export scene…</button>
@@ -141,17 +147,41 @@ export function Chrome({ app, onCapture, onRecord }: ChromeProps) {
           <Icon name="redo" />
         </button>
         <span className="sep" />
-        <button className="icon-btn" aria-label="Save image" title="Save image" onClick={onCapture}>
-          <Icon name="camera" />
-        </button>
+        <RecordButton recording={recording} onClick={onRecord} />
         <button className="icon-btn" aria-label={muted ? 'Sound off' : 'Sound on'} aria-pressed={!muted} title={muted ? 'Sound off' : 'Sound on'} onClick={toggleSound}>
           <Icon name={muted ? 'soundOff' : 'soundOn'} />
         </button>
       </nav>
 
-      {recording && <p className="rec" aria-live="polite"><i />Recording</p>}
       {toast && <Toast key={toast.id} text={toast.text} />}
     </>
+  );
+}
+
+/** Start filming the meadow; while it films, shows the time and stops it. */
+function RecordButton({ recording, onClick }: { recording: boolean; onClick: () => void }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!recording) return;
+    const started = performance.now();
+    const t = window.setInterval(() => setElapsed(performance.now() - started), 250);
+    return () => {
+      window.clearInterval(t);
+      setElapsed(0);
+    };
+  }, [recording]);
+  const label = recording ? 'Stop recording' : 'Record';
+  return (
+    <button
+      className={recording ? 'icon-btn record on' : 'icon-btn record'}
+      aria-label={label}
+      aria-pressed={recording}
+      title={recording ? 'Stop recording and save the video' : 'Record a video of the meadow'}
+      onClick={onClick}
+    >
+      <Icon name={recording ? 'stop' : 'record'} />
+      {recording && <span className="rec-time" aria-hidden="true">{formatClock(elapsed)}</span>}
+    </button>
   );
 }
 

@@ -35,7 +35,8 @@ ${NOISE_GLSL}
 ${LIGHTING_GLSL}
 uniform vec3 uColor;
 uniform vec3 uShadeTint;
-uniform float uKind; // 0 tree, 1 cloud
+uniform float uKind; // 0 tree or wood, 1 cloud, 2 hay bale
+uniform vec3 uAxis;  // a hay bale's axis, in world space
 uniform float uSeed;
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -51,12 +52,22 @@ void main() {
 
   float grain = vnoise3(vLocal * 9.0 + uSeed) * 0.6 + vnoise3(vLocal * 26.0) * 0.4;
   vec3 albedo = uColor * (0.9 + 0.18 * grain);
+  if (uKind > 1.5) {
+    // hay: a rolled coil on each flat end, combed straw round the curve
+    float r = length(vLocal.yz);
+    float cap = smoothstep(0.55, 0.85, abs(dot(N, uAxis)));
+    float coil = 0.5 + 0.5 * sin(r * 44.0 + vnoise3(vLocal * 7.0 + uSeed) * 4.0);
+    float ang = atan(vLocal.z, vLocal.y);
+    float straw = vnoise3(vec3(ang * 9.0, vLocal.x * 2.2, uSeed)) * 0.7 + vnoise3(vec3(ang * 30.0, vLocal.x * 5.0, uSeed)) * 0.3;
+    albedo *= mix(0.9 + 0.2 * straw, 0.8 + 0.25 * coil, cap);
+  }
   float ao = mix(0.35, 1.0, vAO);
-  float sunVis = uKind > 0.5 ? 1.0 : castLight(vWorld, 0.08);
-  vec3 col = paintLight(albedo, N, sunVis, ao, uKind > 0.5 ? 0.35 : 0.15);
+  float sunVis = uKind > 0.5 && uKind < 1.5 ? 1.0 : castLight(vWorld, 0.08);
+  bool isCloud = uKind > 0.5 && uKind < 1.5;
+  vec3 col = paintLight(albedo, N, sunVis, ao, isCloud ? 0.35 : 0.15);
   // a dab of sunlit highlight on the side facing the sun
   float hi = smoothstep(0.55, 0.9, dot(N, uSunDir)) * sunVis;
-  col = mix(col, col * vec3(1.12, 1.12, 0.95) + vec3(0.03, 0.03, 0.0), hi * (1.0 - uKind) * 0.8);
+  col = mix(col, col * vec3(1.12, 1.12, 0.95) + vec3(0.03, 0.03, 0.0), hi * (isCloud ? 0.0 : 1.0) * 0.8);
   // cooler, bluer shade under clouds and inside canopies
   float shade = 1.0 - smoothstep(-0.2, 0.5, dot(N, uSunDir));
   col = mix(col, col * uShadeTint, shade * 0.6);
@@ -64,7 +75,7 @@ void main() {
 }
 `;
 
-function propMaterial(world: WorldUniforms, color: string, shadeTint: string, kind: number, seed: number): THREE.ShaderMaterial {
+export function propMaterial(world: WorldUniforms, color: string, shadeTint: string, kind: number, seed: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...world,
@@ -72,6 +83,7 @@ function propMaterial(world: WorldUniforms, color: string, shadeTint: string, ki
       uShadeTint: { value: new THREE.Color(shadeTint) },
       uKind: { value: kind },
       uSeed: { value: seed },
+      uAxis: { value: new THREE.Vector3(1, 0, 0) },
     },
     vertexShader: vertex,
     fragmentShader: fragment,
@@ -120,11 +132,11 @@ interface TreeDef { x: number; z: number; r: number; color: string; seed: number
 
 const TREES: TreeDef[] = [
   { x: -15.4, z: -10.6, r: 1.25, color: '#7cb956', seed: 1 },
-  { x: -4.6, z: -12.6, r: 0.95, color: '#9cc75a', seed: 2 },
+  { x: -4.6, z: -11.7, r: 0.95, color: '#9cc75a', seed: 2 },
   { x: 14.9, z: 7.4, r: 1.1, color: '#e8a7b7', seed: 3 }, // a blossom tree by the stream
   { x: 15.9, z: -12.2, r: 1.15, color: '#86b84c', seed: 4 },
   { x: 16.1, z: 11.4, r: 1.3, color: '#7fbc57', seed: 5 },
-  { x: 2.5, z: -12.9, r: 0.85, color: '#94c862', seed: 6 },
+  { x: 2.8, z: -11.8, r: 0.85, color: '#94c862', seed: 6 },
   { x: -8.4, z: 12.5, r: 0.9, color: '#7cb956', seed: 7 },
 ];
 

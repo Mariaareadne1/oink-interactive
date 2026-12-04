@@ -98,7 +98,7 @@ await page.evaluate(() => {
   o.engine.adaptive = false;
   window.__demoDone = new Promise((r) => (window.__finishDemo = r));
   window.__demo = import('/src/capture/recorder.ts').then(({ recordCanvas }) =>
-    recordCanvas(o.engine.canvas, { seconds: 40, ink: document.querySelector('svg.ink'), audio: o.sound.recordStream(), until: window.__demoDone }),
+    recordCanvas(o.engine.canvas, { seconds: 40, ink: document.querySelector('svg.ink'), audio: o.sound.recordStream(), until: window.__demoDone, videoBitsPerSecond: 18_000_000 }),
   );
 });
 

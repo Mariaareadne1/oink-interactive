@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { Herd, STEP, type HerdWorld } from '../../src/pig/herd';
 import { findPatches, isMud, mudAt, startingMask, type MudMask } from '../../src/mud/mask';
 import { isStream, streamX, terrainHeight } from '../../src/scene/terrainHeight';
+import { BALE_FOOTPRINT, BALES } from '../../src/scene/farmLayout';
 
 function world(mask: MudMask = startingMask()): HerdWorld {
   const patches = findPatches(mask);
@@ -129,6 +130,23 @@ describe('herd simulation', () => {
     }
   });
 
+  test('a pig walks round a hay bale, never through it', () => {
+    const h = new Herd(world());
+    const bale = BALES[2];
+    h.add({ id: 'p', seed: 3, size: 1, x: bale.x - 2.5, z: bale.z - 0.6, heading: 0 });
+    seconds(h, 0.5);
+    const b = h.brains.get('p')!;
+    b.target = [bale.x + 2.5, bale.z - 0.3];
+    b.start('wander', 30, { commanded: true });
+    let closest = Infinity;
+    for (let i = 0; i < 60 * 12; i++) {
+      h.step();
+      closest = Math.min(closest, Math.hypot(b.x - bale.x, b.z - bale.z));
+    }
+    expect(closest).toBeGreaterThan(BALE_FOOTPRINT);
+    expect(b.x).toBeGreaterThan(bale.x + 1);
+  });
+
   test('a removed pig trots off the tile and is gone', () => {
     const h = new Herd(world());
     h.add({ id: 'p', seed: 3, size: 1, x: 8, z: -5, heading: 0 });
@@ -138,6 +156,9 @@ describe('herd simulation', () => {
     for (let i = 0; i < 60 * 40 && !gone; i++) {
       h.step();
       gone = h.takeEvents().some((e) => e.type === 'gone');
+      // fences run round the back and sides: it leaves through the open front
+      const b = h.brains.get('p');
+      if (b && Math.abs(b.x) > 17 && !gone) throw new Error(`left through a side at x=${b.x.toFixed(1)}`);
     }
     expect(gone).toBe(true);
   });

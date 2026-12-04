@@ -1,4 +1,5 @@
 import { noise2 } from '../scene/noise';
+import { isUnderBale } from '../scene/farmLayout';
 import { edgeDistance, PATH_HALF_WIDTH, pathX, STREAM_HALF_WIDTH, streamX, TILE } from '../scene/terrainHeight';
 
 /**
@@ -28,9 +29,10 @@ export function cellCentre(i: number, j: number): [number, number] {
   return [-TILE.halfX + (i + 0.5) * MUD_CELL, -TILE.halfZ + (j + 0.5) * MUD_CELL];
 }
 
-/** Mud can't be painted on the path, in the stream (or its banks) or out at the ragged edge. */
+/** Mud can't be painted on the path, in the stream (or its banks), under a hay bale or out at the ragged edge. */
 export function isMudBlocked(x: number, z: number): boolean {
   if (edgeDistance(x, z) < 1.5) return true;
+  if (isUnderBale(x, z, 0.15)) return true;
   if (Math.abs(x - streamX(z)) < STREAM_HALF_WIDTH + 0.45) return true;
   return Math.abs(x - pathX(z)) < PATH_HALF_WIDTH + 0.22;
 }

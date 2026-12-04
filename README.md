@@ -4,11 +4,11 @@
 
 A small painted meadow in the browser. Draw a round loop on the grass and it puffs into a soft pink pig — a big loop makes a big, very round pig; a tiny loop near her makes a piglet that trots along behind and copies what she does a beat later. Paint mud with the Mud brush and the pigs go and find it: they wallow, get muddy, dry out, flake, and rinse off in the stream with a happy shake.
 
-OINK is the sibling of [MEADOW](https://github.com/Mariaareadne1/meadow-interactive): the same painted style and interface, with pigs and mud instead of sheep, on its own farm: warmer yellow-green fields, the river down the right and the path down the left. See [CASE_STUDY.md](CASE_STUDY.md) for how it works and [PROGRESS.md](PROGRESS.md) for what is and isn't finished.
+OINK is the sibling of [MEADOW](https://github.com/Mariaareadne1/meadow-interactive): the same painted style and interface, with pigs and mud instead of sheep, on its own farm: warmer yellow-green fields, the river down the right and the path down the left, a split-rail fence round the back and sides, and hay bales on the golden fields. Press L for low, warm afternoon light. See [CASE_STUDY.md](CASE_STUDY.md) for how it works and [PROGRESS.md](PROGRESS.md) for what is and isn't finished.
 
 ![A muddy family wallowing in the meadow](docs/media/04-muddy-family.jpg)
 
-**Demo (22 s, with sound):** [docs/media/oink-demo-720p.mp4](docs/media/oink-demo-720p.mp4) · [contact sheet](docs/media/oink-demo-sheet.jpg) · stills: [first visit](docs/media/01-first-visit.jpg), [herd](docs/media/02-herd.jpg), [wallow](docs/media/03-wallow.jpg), [selected](docs/media/05-selected.jpg), [nap and graze](docs/media/06-nap-and-graze.jpg), [mobile](docs/media/07-mobile.jpg)
+**Demo (22 s, with sound):** [docs/media/oink-demo-720p.mp4](docs/media/oink-demo-720p.mp4) · [contact sheet](docs/media/oink-demo-sheet.jpg) · stills: [first visit](docs/media/01-first-visit.jpg), [herd](docs/media/02-herd.jpg), [wallow](docs/media/03-wallow.jpg), [selected](docs/media/05-selected.jpg), [nap and graze](docs/media/06-nap-and-graze.jpg), [mobile](docs/media/07-mobile.jpg), [afternoon light](docs/media/08-afternoon.jpg)
 
 ## Run it
 
@@ -30,10 +30,12 @@ npm run dev          # http://localhost:5610
 | Tab / ⇧Tab | next / previous pig |
 | ⌘Z · ⇧⌘Z | undo · redo |
 | P · M | Draw pig · Mud brush |
+| L | afternoon light (remembered) |
+| Red dot (toolbar) | start recording a video; click again to stop and save it |
 | H | hide interface |
 | Esc | cancel a stroke, deselect |
 
-The menu has a showcase arrangement, a 12-second clip recorder (ink and sound included), sound on/off (remembered), export/import of the scene as JSON, and Clear the meadow (undoable). The meadow saves itself in the browser.
+The red dot in the toolbar films the meadow until you click it again (up to 5 minutes), then downloads an MP4 (WebM on browsers that can't make MP4). The video is the scene only, with your pen line and the oinks; the words at the top, the toolbar and the selection box are left out, and the wordmark fades away on screen while it films. The menu has Save image (a PNG), a showcase arrangement, afternoon light, export/import of the scene as JSON, and Clear the meadow (undoable). The meadow saves itself in the browser.
 
 ## Develop
 

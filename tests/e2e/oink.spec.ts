@@ -226,6 +226,7 @@ test.describe('OINK', () => {
   test('saves a PNG and toggles sound (remembered)', async ({ page }) => {
     await openOink(page, 'empty');
     const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('button', { name: 'Save image' }).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^oink-.*\.png$/);
@@ -234,6 +235,54 @@ test.describe('OINK', () => {
     expect(await page.evaluate(() => localStorage.getItem('oink.muted'))).toBe('1');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Sound off' })).toBeVisible();
+  });
+
+  test('the record button films until clicked again, with the interface left out', async ({ page }) => {
+    await openOink(page, 'showcase');
+    const record = page.getByRole('button', { name: 'Record', exact: true });
+    await record.click();
+    const stop = page.getByRole('button', { name: 'Stop recording' });
+    await expect(stop).toBeVisible();
+    await expect(stop).toHaveText(/^\d:\d\d$/);
+    // the words at the top go while filming; the toolbar stays to stop it
+    await expect(page.locator('.wordmark')).toHaveCSS('opacity', '0');
+    // the clock counts up (headless GPU runs slowly, so only roughly)
+    const seconds = async () => {
+      const [m, sec] = (await stop.innerText()).split(':').map(Number);
+      return m * 60 + sec;
+    };
+    await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+    // note the size of the video handed to the download
+    await page.evaluate(() => {
+      const create = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = (obj: Blob | MediaSource) => {
+        if (obj instanceof Blob) (window as unknown as { __videoBytes: number }).__videoBytes = obj.size;
+        return create(obj);
+      };
+    });
+    const download = page.waitForEvent('download');
+    await stop.click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/^oink-.*\.(mp4|webm)$/);
+    expect(await page.evaluate(() => (window as unknown as { __videoBytes: number }).__videoBytes)).toBeGreaterThan(20_000);
+    await expect(page.getByRole('status')).toContainText(/Saved a \d+:\d\d (MP4|WEBM) recording/);
+    await expect(record).toBeVisible();
+    await expect(page.locator('.wordmark')).toHaveCSS('opacity', '1');
+  });
+
+  test('afternoon light: L lowers and warms the sun, and is remembered', async ({ page }) => {
+    await openOink(page, 'empty');
+    const sunY = () => page.evaluate(() => window.__oink!.engine.world.uSunDir.value.y);
+    const day = await sunY();
+    await page.keyboard.press('l');
+    await expect.poll(sunY).toBeLessThan(day - 0.2);
+    expect(await page.evaluate(() => localStorage.getItem('oink.light'))).toBe('afternoon');
+    await page.reload();
+    await page.waitForFunction(() => window.__oink && !window.__oink.store.get().loading, null, { timeout: 90_000, polling: 250 });
+    await expect.poll(sunY).toBeLessThan(day - 0.2);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitemcheckbox', { name: /Afternoon light/ }).click();
+    await expect.poll(sunY).toBeCloseTo(day, 3);
   });
 
   test('copes with 24 pigs and 12 puddles', async ({ page }) => {

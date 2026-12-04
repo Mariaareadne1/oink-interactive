@@ -14,6 +14,7 @@ import { dabsAlong, fillIfClosed, findPatches, isMud, MAX_MUD_AREA, MAX_PATCHES,
 import { buildIndexFor, isPigletSize, sizeFromLoop } from '../pig/anatomy';
 import { MAX_PIGLETS, PIGLET_RANGE } from '../pig/brain';
 import { loadBuild, preloadBuilds } from '../pig/geometryCache';
+import { saveLightMode, type LightMode } from '../scene/lighting';
 
 /**
  * Application commands. UI and pointer input call these; they turn intent
@@ -71,8 +72,10 @@ export class OinkApp {
 
     this.unsub.push(
       this.engine.onFrame(() => {
-        herd.setSelected(this.store.get().selectedId);
-        herd.setHovered(this.hoverId);
+        // no selection glow in a recording: the film shows only the meadow
+        const { selectedId, recording } = this.store.get();
+        herd.setSelected(recording ? null : selectedId);
+        herd.setHovered(recording ? null : this.hoverId);
       }),
     );
     // pigs wander on their own: keep the saved meadow roughly where they are
@@ -310,6 +313,13 @@ export class OinkApp {
   }
 
   /** Clear the meadow: no pigs, just the puddles it started with. */
+  /** Midday or afternoon light; remembered for next time. */
+  setLight(mode: LightMode): void {
+    this.engine.setLight(mode);
+    saveLightMode(mode);
+    this.store.set({ light: mode });
+  }
+
   reset(): void {
     this.store.commit(emptyDoc(), { selectedId: null });
     this.store.toast('The meadow is quiet again. Undo brings the pigs back.');

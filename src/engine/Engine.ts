@@ -3,6 +3,8 @@ import { createWorldUniforms, type WorldUniforms } from '../scene/world';
 import { createTerrain } from '../scene/terrain';
 import { createDetails } from '../scene/details';
 import { createProps } from '../scene/props';
+import { createFarm } from '../scene/farm';
+import { applyLight, type LightMode } from '../scene/lighting';
 import { createStreamLife } from '../scene/streamLife';
 import { createCamera, frameCamera } from '../scene/camera';
 import { PostPass } from './post';
@@ -94,6 +96,7 @@ export class Engine {
     this.scene.add(createDetails(this.world, quality === 'high' ? 1 : 0.5));
     const props = createProps(this.world);
     this.scene.add(props.group);
+    this.scene.add(createFarm(this.world));
     const stream = createStreamLife(this.world);
     this.scene.add(stream.group);
     this.onFrame((dt) => {
@@ -183,6 +186,13 @@ export class Engine {
     this.renderer.setSize(width, height, false);
     this.frame();
     this.post.setSize(Math.round(width * this.pixelRatio), Math.round(height * this.pixelRatio));
+  }
+
+  /** Paint the farm at midday or in the low golden afternoon. */
+  setLight(mode: LightMode): void {
+    const preset = applyLight(this.world, mode);
+    this.renderer.setClearColor(this.world.uPaper.value, 1);
+    document.documentElement.style.setProperty('--paper', preset.paper);
   }
 
   start(): void {

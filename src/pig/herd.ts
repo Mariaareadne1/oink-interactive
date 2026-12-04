@@ -1,4 +1,5 @@
 import { edgeDistance, MEADOW_BOUNDS, streamX, TILE } from '../scene/terrainHeight';
+import { isUnderBale, pushOutOfBales } from '../scene/farmLayout';
 import type { MudPatch } from '../mud/mask';
 import { ROLL } from './behaviors';
 import type { Action } from './behaviors';
@@ -418,6 +419,8 @@ export class Herd {
       const lim = b.leaving ? TILE : { halfX: MEADOW_BOUNDS.halfX, halfZ: MEADOW_BOUNDS.halfZ };
       b.x = Math.max(-lim.halfX, Math.min(lim.halfX, b.x));
       b.z = Math.max(-lim.halfZ, Math.min(lim.halfZ, b.z));
+      // hay bales are solid: walk round them, never through
+      [b.x, b.z] = pushOutOfBales(b.x, b.z, b.radius * 0.8, lim);
     }
   }
 
@@ -661,7 +664,7 @@ export class Herd {
       const d = 3 + b.rng() * 5;
       const x = b.x + Math.cos(a) * d;
       const z = b.z - Math.sin(a) * d;
-      if (Math.abs(x) < MEADOW_BOUNDS.halfX - 0.5 && Math.abs(z) < MEADOW_BOUNDS.halfZ - 0.5 && !this.world.isWater(x, z)) return [x, z];
+      if (Math.abs(x) < MEADOW_BOUNDS.halfX - 0.5 && Math.abs(z) < MEADOW_BOUNDS.halfZ - 0.5 && !this.world.isWater(x, z) && !isUnderBale(x, z, 0.6)) return [x, z];
     }
     return [b.x * 0.5, b.z * 0.5];
   }
@@ -674,15 +677,9 @@ export class Herd {
     return [x, b.z + (b.rng() - 0.5) * 2];
   }
 
+  /** Fences run round the back and sides, so a pig that is leaving trots off the open front. */
   private edgeTarget(b: Brain): [number, number] {
-    const options: [number, number][] = [
-      [TILE.halfX + 1, b.z],
-      [-TILE.halfX - 1, b.z],
-      [b.x, TILE.halfZ + 1],
-      [b.x, -TILE.halfZ - 1],
-    ];
-    options.sort((p, q) => Math.hypot(p[0] - b.x, p[1] - b.z) - Math.hypot(q[0] - b.x, q[1] - b.z));
-    return options[0];
+    return [b.x * 0.85, TILE.halfZ + 1];
   }
 
   // --- event helpers ------------------------------------------------------------------------

@@ -6,7 +6,8 @@ import { downloadBlob, loadDoc } from '../state/persistence';
 import { OinkApp } from './OinkApp';
 import { PointerInput } from '../interaction/PointerInput';
 import { NapZs } from '../interaction/NapZs';
-import { recordCanvas } from '../capture/recorder';
+import { formatClock, MAX_RECORDING_SECONDS, recordCanvas } from '../capture/recorder';
+import { readLightMode } from '../scene/lighting';
 import { Sound } from '../audio/Sound';
 import { Chrome } from './ui/Chrome';
 import { SelectionOverlay } from './ui/SelectionOverlay';
@@ -48,6 +49,7 @@ function isTyping(target: EventTarget | null): boolean {
 export function App() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stopRecording = useRef<(() => void) | null>(null);
   const [sound] = useState(() => new Sound());
   const [store] = useState(() => {
     const s = new Store(initialDoc(new URLSearchParams(location.search)));
@@ -57,6 +59,7 @@ export function App() {
   const [running, setRunning] = useState<Running | null>(null);
   const fatal = useAppState(store, (s) => s.fatal);
   const uiHidden = useAppState(store, (s) => s.uiHidden);
+  const recording = useAppState(store, (s) => s.recording);
   const tool = useAppState(store, (s) => s.tool);
 
   useEffect(() => {
@@ -82,6 +85,9 @@ export function App() {
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     app.start();
+    const light = readLightMode();
+    engine.setLight(light);
+    store.set({ light });
     engine.start();
 
     const lost = (e: Event) => {
@@ -133,21 +139,33 @@ export function App() {
     }
   };
 
+  // the camera button: first click starts filming the meadow, second click ends it
   const record = async () => {
-    if (!running || store.get().recording) return;
-    store.set({ recording: true, uiHidden: true, selectedId: null });
+    if (!running) return;
+    if (stopRecording.current) {
+      stopRecording.current();
+      return;
+    }
+    if (store.get().recording) return;
+    let stop = () => {};
+    const stopped = new Promise<void>((resolve) => (stop = resolve));
+    stopRecording.current = stop;
+    store.set({ recording: true, selectedId: null });
+    running.sound.unlock();
     try {
       const rec = await recordCanvas(running.engine.canvas, {
-        seconds: 12,
+        seconds: MAX_RECORDING_SECONDS,
         ink: stageRef.current?.querySelector('svg.ink'),
         audio: running.sound.recordStream(),
+        until: stopped,
       });
       downloadBlob(rec.blob, `oink-${stamp()}.${rec.extension}`);
-      store.toast(`Saved a ${(rec.durationMs / 1000).toFixed(0)}-second ${rec.extension.toUpperCase()} clip.`);
+      store.toast(`Saved a ${formatClock(rec.durationMs)} ${rec.extension.toUpperCase()} recording.`);
     } catch (error) {
       store.toast(error instanceof Error ? error.message : 'Recording failed.');
     } finally {
-      store.set({ recording: false, uiHidden: false });
+      stopRecording.current = null;
+      store.set({ recording: false });
     }
   };
 
@@ -179,6 +197,11 @@ export function App() {
           break;
         case 'p': store.set({ tool: 'draw' }); break;
         case 'm': store.set({ tool: 'mud' }); break;
+        case 'l': {
+          const next = store.get().light === 'day' ? 'afternoon' : 'day';
+          app.setLight(next);
+          break;
+        }
         case 'h': if (!store.get().recording) store.set({ uiHidden: !store.get().uiHidden }); break;
         case 'r': app.command('roll'); break;
         case 'g': app.command('graze'); break;
@@ -204,7 +227,7 @@ export function App() {
   }, [running, store]);
 
   return (
-    <div className={`stage tool-${tool}${uiHidden ? ' ui-hidden' : ''}`} ref={stageRef}>
+    <div className={`stage tool-${tool}${uiHidden ? ' ui-hidden' : ''}${recording ? ' filming' : ''}`} ref={stageRef}>
       <canvas ref={canvasRef} aria-label="A meadow with mud puddles. Draw a round loop on the grass to make a pig; paint mud with the Mud brush." role="img" />
       {running && (
         <div className="chrome">
