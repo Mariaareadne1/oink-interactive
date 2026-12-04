@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addPig, emptyDoc, MAX_PIGS, parseDoc, removePig, serializeDoc, updatePig, withMud, defaultDoc } from '../../src/state/document';
+import { addPig, DOC_VERSION, emptyDoc, MAX_PIGS, parseDoc, removePig, serializeDoc, updatePig, withMud, defaultDoc } from '../../src/state/document';
 import { commit, createHistory, redo, undo, canUndo, canRedo } from '../../src/state/history';
 import { dabsAlong, findPatches, mudArea, stampMud } from '../../src/mud/mask';
 import { MAX_SIZE, MIN_SIZE } from '../../src/pig/anatomy';
@@ -20,7 +20,7 @@ describe('document', () => {
 
   test('save → load round-trips pigs, piglets and mud', () => {
     const mud = new Uint8Array(emptyDoc().mud);
-    stampMud(mud, dabsAlong([{ x: 9, z: -6 }, { x: 12, z: -6 }], 0.6, 1));
+    stampMud(mud, dabsAlong([{ x: -15, z: -1 }, { x: -12, z: -1 }], 0.6, 1));
     const doc = withMud(addPig(addPig(emptyDoc(), pig('mum')), pig('kid', { size: 0.5, motherId: 'mum', mud: 0.4 })), mud);
     const back = parseDoc(JSON.parse(JSON.stringify(serializeDoc(doc))))!;
     expect(back.pigs).toEqual(doc.pigs);
@@ -30,7 +30,7 @@ describe('document', () => {
 
   test('validation drops broken pigs, clamps values and caps the herd', () => {
     const raw = {
-      version: 1,
+      version: DOC_VERSION,
       pigs: [
         pig('ok', { size: 99, x: 1e6, heading: 100 }),
         { id: 'bad', seed: 'x', x: 0, z: 0, heading: 0 },
@@ -50,18 +50,30 @@ describe('document', () => {
     expect(doc.pigs.find((p) => p.id === 'orphan')!.motherId).toBeUndefined();
     expect(doc.pigs.find((p) => p.id === 'self')!.motherId).toBeUndefined();
     expect(parseDoc(pig('x', { size: 0 }))).toBeNull();
-    expect(parseDoc({ version: 1, pigs: [pig('tiny', { size: 0.01 })] })!.pigs[0].size).toBe(MIN_SIZE);
+    expect(parseDoc({ version: DOC_VERSION, pigs: [pig('tiny', { size: 0.01 })] })!.pigs[0].size).toBe(MIN_SIZE);
   });
 
   test('wrong versions, shapes and bad mud are rejected', () => {
     expect(parseDoc(null)).toBeNull();
-    expect(parseDoc({ version: 2, pigs: [] })).toBeNull();
-    expect(parseDoc({ version: 1, pigs: 'no' })).toBeNull();
-    expect(parseDoc({ version: 1, pigs: [], mud: 7 })).toBeNull();
+    expect(parseDoc({ version: 3, pigs: [] })).toBeNull();
+    expect(parseDoc({ version: DOC_VERSION, pigs: 'no' })).toBeNull();
+    expect(parseDoc({ version: DOC_VERSION, pigs: [], mud: 7 })).toBeNull();
+  });
+
+  test('a meadow saved before the river moved keeps its pigs but gets the new puddles', () => {
+    // Arrange: version 1 mud was painted for the old map, so it may sit where the river now runs
+    const oldMud = serializeDoc(withMud(emptyDoc(), new Uint8Array(emptyDoc().mud.length).fill(255))).mud;
+    // Act
+    const doc = parseDoc({ version: 1, pigs: [pig('kept')], mud: oldMud })!;
+    // Assert
+    expect(DOC_VERSION).toBe(2);
+    expect(doc.version).toBe(DOC_VERSION);
+    expect(doc.pigs.map((p) => p.id)).toEqual(['kept']);
+    expect(doc.mud).toEqual(emptyDoc().mud);
   });
 
   test('duplicate and hostile ids are replaced', () => {
-    const doc = parseDoc({ version: 1, pigs: [pig('a'), pig('a'), pig('<script>')] })!;
+    const doc = parseDoc({ version: DOC_VERSION, pigs: [pig('a'), pig('a'), pig('<script>')] })!;
     const ids = doc.pigs.map((p) => p.id);
     expect(new Set(ids).size).toBe(3);
     expect(ids.every((id) => /^[\w-]+$/.test(id))).toBe(true);

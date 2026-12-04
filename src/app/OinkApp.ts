@@ -211,7 +211,6 @@ export class OinkApp {
       this.engine.setMudMask(this.store.doc.mud);
       return;
     }
-    this.sound.play({ type: 'sound', sound: 'squelch', x: p.last?.x ?? 0, z: p.last?.z ?? 0, pitch: 1, gain: 0.5 });
     this.store.commit(withMud(this.store.doc, p.mask), { hasDrawn: true });
   }
 

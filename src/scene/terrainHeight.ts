@@ -2,7 +2,7 @@ import { fbm2, noise2 } from './noise';
 
 /**
  * The meadow is a painted tile of countryside — 36 × 28 m of rolling fields
- * with a stream down its left side and a sandy path wandering across — seen
+ * with a stream down its right side and a sandy path wandering down the left — seen
  * from above at a three-quarter angle. World units are metres, y up, the
  * camera sits on the +z side looking toward -z.
  *
@@ -14,20 +14,20 @@ export const TILE = { halfX: 18, halfZ: 14 };
 
 /** Centre line of the stream, x as a function of z. */
 export function streamX(z: number): number {
-  return -11.6 + 1.5 * Math.sin(z * 0.23 + 0.5) + 0.5 * Math.sin(z * 0.61 - 1.2);
+  return 11.0 + 1.4 * Math.sin(z * 0.21 - 0.9) + 0.5 * Math.sin(z * 0.57 + 0.8);
 }
 export const STREAM_HALF_WIDTH = 0.85;
 
 /** Centre line of the path, x as a function of z. */
 export function pathX(z: number): number {
-  return 5.2 + 3.2 * Math.sin(z * 0.13 - 0.4) - z * 0.22;
+  return -4.8 + 2.8 * Math.sin(z * 0.14 + 0.6) + z * 0.2;
 }
 export const PATH_HALF_WIDTH = 0.55;
 
 export function terrainHeight(x: number, z: number): number {
   // soft, low rolls — a miniature landscape, not a mountain range
-  let h = 1.25 * fbm2(x / 13 + 3.1, z / 13 - 1.7, 3);
-  h += 0.28 * noise2(x / 6 + 7.7, z / 6 + 2.3);
+  let h = 1.25 * fbm2(x / 13 - 5.4, z / 13 + 8.2, 3);
+  h += 0.28 * noise2(x / 6 - 2.9, z / 6 + 11.6);
   h += 0.04 * noise2(x / 1.9, z / 1.9);
   // the stream sits in a shallow, round-shouldered bed
   const ds = Math.abs(x - streamX(z));
@@ -73,10 +73,11 @@ export function clampToMeadow(x: number, z: number): [number, number] {
   const sx = streamX(cz);
   const off = cx - sx;
   if (Math.abs(off) < MEADOW_BOUNDS.streamClearance) {
-    // step out onto whichever bank is nearer (the far bank only if it is inside the tile)
+    // step out onto whichever bank is nearer (the far bank only if the near one is off the tile)
     const right = sx + MEADOW_BOUNDS.streamClearance;
     const left = sx - MEADOW_BOUNDS.streamClearance;
-    cx = off >= 0 || left < -MEADOW_BOUNDS.halfX ? right : left;
+    const rightFits = right <= MEADOW_BOUNDS.halfX;
+    cx = (off >= 0 && rightFits) || left < -MEADOW_BOUNDS.halfX ? right : left;
   }
   return [cx, cz];
 }

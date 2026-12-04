@@ -111,7 +111,7 @@ void main() {
   ground = mix(ground, ground * srgb(vec3(0.74, 0.72, 0.52)), vTrod * 0.8);
   // a darker stroke at the root, catching light at the tip
   vec3 base = ground * srgb(vec3(0.62, 0.74, 0.6));
-  vec3 tip = mix(ground * 1.12, srgb(vec3(0.82, 0.86, 0.48)), 0.3 + 0.2 * vRand);
+  vec3 tip = mix(ground * 1.12, srgb(vec3(0.9, 0.87, 0.44)), 0.3 + 0.2 * vRand);
   vec3 albedo = mix(base, tip, vTip);
   float sunVis = castLight(vWorld, 0.06);
   gl_FragColor = vec4(paintLight(albedo, vec3(0.0, 1.0, 0.0), sunVis, 1.0, 0.2), 1.0);

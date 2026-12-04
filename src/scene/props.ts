@@ -120,9 +120,9 @@ interface TreeDef { x: number; z: number; r: number; color: string; seed: number
 
 const TREES: TreeDef[] = [
   { x: -15.4, z: -10.6, r: 1.25, color: '#7cb956', seed: 1 },
-  { x: -9.0, z: -12.4, r: 0.95, color: '#8cc35e', seed: 2 },
-  { x: -14.2, z: 7.6, r: 1.1, color: '#e8a7b7', seed: 3 }, // a blossom tree by the stream
-  { x: 15.9, z: -12.2, r: 1.15, color: '#72b04f', seed: 4 },
+  { x: -4.6, z: -12.6, r: 0.95, color: '#9cc75a', seed: 2 },
+  { x: 14.9, z: 7.4, r: 1.1, color: '#e8a7b7', seed: 3 }, // a blossom tree by the stream
+  { x: 15.9, z: -12.2, r: 1.15, color: '#86b84c', seed: 4 },
   { x: 16.1, z: 11.4, r: 1.3, color: '#7fbc57', seed: 5 },
   { x: 2.5, z: -12.9, r: 0.85, color: '#94c862', seed: 6 },
   { x: -8.4, z: 12.5, r: 0.9, color: '#7cb956', seed: 7 },

@@ -89,8 +89,8 @@ describe('herd simulation', () => {
     const mask = startingMask();
     const h = new Herd(world(mask));
     // the big central wallow
-    expect(isMud(mask, 0.6, 2.4)).toBe(true);
-    h.add({ id: 'p', seed: 3, size: 1, x: 0.6, z: 2.4, heading: 0 });
+    expect(isMud(mask, 3.7, 2.0)).toBe(true);
+    h.add({ id: 'p', seed: 3, size: 1, x: 3.7, z: 2.0, heading: 0 });
     seconds(h, 1);
     h.command('p', 'roll');
     let splats = 0;
@@ -120,7 +120,7 @@ describe('herd simulation', () => {
   test('reduced motion: no flying splats', () => {
     const h = new Herd(world());
     h.reduced = true;
-    h.add({ id: 'p', seed: 3, size: 1, x: 0.6, z: 2.4, heading: 0 });
+    h.add({ id: 'p', seed: 3, size: 1, x: 3.7, z: 2.0, heading: 0 });
     seconds(h, 1);
     h.command('p', 'roll');
     for (let i = 0; i < 60 * 4; i++) {

@@ -17,11 +17,11 @@ test.describe('OINK', () => {
 
   test('a drawn loop becomes a pig where it was drawn, sized by the loop', async ({ page }) => {
     await openOink(page, 'empty');
-    const [x1, y1] = await toScreen(page, 7, -4);
+    const [x1, y1] = await toScreen(page, 1, -4);
     await drawStroke(page, loop(x1, y1, 26));
     await expect.poll(async () => (await pigs(page)).length).toBe(1);
     const [small] = await pigs(page);
-    expect(Math.hypot(small.x - 7, small.z - -4)).toBeLessThan(1.6);
+    expect(Math.hypot(small.x - 1, small.z - -4)).toBeLessThan(1.6);
 
     const [x2, y2] = await toScreen(page, -4, -6);
     await drawStroke(page, loop(x2, y2, 70));
@@ -45,11 +45,11 @@ test.describe('OINK', () => {
 
   test('a tiny loop near a grown pig becomes her piglet, and follows her', async ({ page }) => {
     await openOink(page, 'empty');
-    const [mx, my] = await toScreen(page, 7, -5);
+    const [mx, my] = await toScreen(page, -2, -8);
     await drawStroke(page, loop(mx, my, 45));
     await expect.poll(async () => (await pigs(page)).length).toBe(1);
     const mum = (await pigs(page))[0];
-    const [px, py] = await toScreen(page, 10.4, -3.4);
+    const [px, py] = await toScreen(page, 1.4, -6.4);
     await drawStroke(page, loop(px, py, 16));
     await expect.poll(async () => (await pigs(page)).length).toBe(2);
     const piglet = (await pigs(page))[1];
@@ -68,14 +68,14 @@ test.describe('OINK', () => {
     await openOink(page, 'empty');
     const before = await mudArea(page);
     await page.getByRole('button', { name: 'Mud' }).click();
-    const [ax, ay] = await toScreen(page, 9, -6);
-    const [bx, by] = await toScreen(page, 12, -6);
+    const [ax, ay] = await toScreen(page, -15, -1);
+    const [bx, by] = await toScreen(page, -12, -1);
     await drawStroke(page, [[ax, ay], [(ax + bx) / 2, (ay + by) / 2], [bx, by]]);
     const after = await mudArea(page);
     expect(after).toBeGreaterThan(before + 1.5);
     // a second, overlapping stroke grows the same patch rather than adding one
     const patches = await page.evaluate(() => window.__oink!.lib.mask.findPatches(window.__oink!.engine.mudMask).length);
-    const [cx, cy] = await toScreen(page, 10.5, -5);
+    const [cx, cy] = await toScreen(page, -13.5, 0);
     await drawStroke(page, [[cx, cy], [bx, by]]);
     expect(await page.evaluate(() => window.__oink!.lib.mask.findPatches(window.__oink!.engine.mudMask).length)).toBe(patches);
     // the path is never muddied
@@ -99,7 +99,7 @@ test.describe('OINK', () => {
     await openOink(page, 'empty');
     await page.evaluate(() => {
       const o = window.__oink!;
-      o.store.commit(o.lib.document.addPig(o.store.doc, { id: 'a', seed: 3, size: 1, x: 7, z: -5, heading: 0 }));
+      o.store.commit(o.lib.document.addPig(o.store.doc, { id: 'a', seed: 3, size: 1, x: -1, z: -3, heading: 0 }));
     });
     await page.waitForFunction(() => !!window.__oink!.engine.herd.view('a'), null, { polling: 250 });
     await page.waitForTimeout(600);
@@ -119,7 +119,7 @@ test.describe('OINK', () => {
     await openOink(page, 'empty');
     await page.evaluate(() => {
       const o = window.__oink!;
-      o.store.commit(o.lib.document.addPig(o.store.doc, { id: 'a', seed: 5, size: 1, x: 4, z: 0.5, heading: 0 }));
+      o.store.commit(o.lib.document.addPig(o.store.doc, { id: 'a', seed: 5, size: 1, x: -1, z: -4, heading: 0 }));
     });
     await page.waitForFunction(() => !!window.__oink!.engine.herd.view('a'), null, { polling: 250 });
     await page.waitForTimeout(700);
@@ -130,7 +130,7 @@ test.describe('OINK', () => {
       const rect = o.engine.canvas.getBoundingClientRect();
       return [rect.left + ((c.x + 1) / 2) * rect.width, rect.top + ((1 - c.y) / 2) * rect.height];
     });
-    const [tx, ty] = await toScreen(page, 0.6, 2.4);
+    const [tx, ty] = await toScreen(page, 3.7, 2.0);
     await page.mouse.move(box[0], box[1]);
     await page.mouse.down();
     await page.mouse.move(box[0] + 10, box[1] + 10, { steps: 3 });
@@ -139,12 +139,12 @@ test.describe('OINK', () => {
     await page.mouse.up();
     await expect.poll(async () => (await live(page, 'a'))!.legs, { timeout: 10_000 }).toBeGreaterThan(0.3);
     const doc = (await pigs(page))[0];
-    expect(Math.hypot(doc.x - 0.6, doc.z - 2.4)).toBeLessThan(1.5);
+    expect(Math.hypot(doc.x - 3.7, doc.z - 2.0)).toBeLessThan(1.5);
   });
 
   test('trotters meet the ground, even across the sunken path', async ({ page }) => {
     await openOink(page, 'empty');
-    const spots = [[3, -3], [12, 4], [-4, 6]];
+    const spots = [[1, -4], [14.5, 2], [-4, 6]];
     await page.evaluate((spots) => {
       const o = window.__oink!;
       let d = o.store.doc;
@@ -227,10 +227,10 @@ test.describe('OINK', () => {
       const o = window.__oink!;
       const L = o.lib;
       const mask = new Uint8Array(o.store.doc.mud);
-      const spots: [number, number][] = [[-14, -9], [-9, -9], [-3, -10], [10, -9], [14, -8], [-14, 8], [-5, 10], [12, 9], [14, 2], [-2, 6], [10, -2], [-8, -3]];
+      const spots: [number, number][] = [[-15, -1], [-14, 10], [-6, -10], [-2, -6], [0, -11.5], [5, -11], [14.8, -6], [15, 4], [2, 10], [6, 10], [-5, 5], [-8, -2]];
       L.mask.stampMud(mask, spots.map(([x, z]) => ({ x, z, radius: 0.8, strength: 1 })));
       const pigs = Array.from({ length: 24 }, (_, i) => ({ id: `p${i}`, seed: i + 1, size: i % 4 === 0 ? 0.5 : 0.8 + (i % 5) * 0.15, x: -14 + (i % 8) * 4, z: -9 + Math.floor(i / 8) * 7, heading: i }));
-      o.app.loadDoc({ version: 1, pigs, mud: mask });
+      o.app.loadDoc({ version: 2, pigs, mud: mask });
     });
     await page.waitForFunction(() => window.__oink!.engine.herd.count === 24, null, { polling: 250 });
     const patches = await page.evaluate(() => window.__oink!.lib.mask.findPatches(window.__oink!.engine.mudMask).length);
@@ -253,7 +253,7 @@ test.describe('OINK', () => {
     expect(await page.evaluate(() => window.__oink!.engine.reducedMotion)).toBe(true);
     await page.evaluate(() => {
       const o = window.__oink!;
-      o.store.commit(o.lib.document.addPig(o.store.doc, { id: 'a', seed: 5, size: 1, x: 0.6, z: 2.4, heading: 0 }));
+      o.store.commit(o.lib.document.addPig(o.store.doc, { id: 'a', seed: 5, size: 1, x: 3.7, z: 2.0, heading: 0 }));
     });
     await page.waitForFunction(() => !!window.__oink!.engine.herd.view('a'), null, { polling: 250 });
     await page.evaluate(() => window.__oink!.engine.herd.herd.command('a', 'roll'));

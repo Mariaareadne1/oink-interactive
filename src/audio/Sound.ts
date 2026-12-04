@@ -1,14 +1,19 @@
 import type { SoundEvent, SoundKind } from '../pig/events';
 
 /**
- * Procedural farmyard sounds, all made on the spot with Web Audio: oinks and
- * snorts are pitched buzz and breath through two formant filters (piglets
- * higher and squeakier), squelches are filtered noise sweeping down with a
- * low gloop, plops are a falling sine. Quiet by design, with a voice limit,
- * a little random delay so a herd never speaks in unison, and stereo
- * placement from where the pig is on screen. Nothing plays until the first
- * gesture; mute is remembered.
+ * The only sound in OINK is a pig saying oink. It is made on the spot with
+ * Web Audio: a soft, nasal buzz with a quick rise and fall in pitch, shaped
+ * by two filters so it sounds like a snout. Piglets oink higher and shorter.
+ * Every other thing the pigs do (squelching, splashing, snorting) is silent.
+ * Quiet by design, with a voice limit, a little random delay so a herd never
+ * oinks in unison, and stereo placement from where the pig is on screen.
+ * Nothing plays until the first gesture; mute is remembered.
  */
+
+/** Grown-up oinks and piglet squeaks are heard; nothing else is. */
+export function isAudible(kind: SoundKind): boolean {
+  return kind === 'oink' || kind === 'squeal';
+}
 
 const MUTE_KEY = 'oink.muted';
 const MAX_VOICES = 6;
@@ -80,6 +85,7 @@ export class Sound {
   play(e: SoundEvent): void {
     const ctx = this.ctx;
     if (!ctx || !this.master || this.muted || ctx.state !== 'running') return;
+    if (!isAudible(e.sound)) return;
     if (this.voices >= MAX_VOICES) return;
     // the same kind of sound from several pigs at once: thin it out
     const now = ctx.currentTime;
@@ -102,20 +108,11 @@ export class Sound {
     }, (at - now + len) * 1000 + 100);
   }
 
-  /** Builds one sound into `out`; returns its length in seconds. */
+  /** Builds one oink into `out`; returns its length in seconds. */
   private voice(kind: SoundKind, pitch: number, at: number, out: AudioNode): number {
-    const v = 0.92 + Math.random() * 0.16;
-    switch (kind) {
-      case 'oink': return this.grunt(at, out, 118 * pitch * v, 0.26, 1, 0.35);
-      case 'squeal': return this.grunt(at, out, 300 * pitch * v, 0.32, 1.6, 0.12);
-      case 'snort': return this.snort(at, out, pitch * v);
-      case 'squelch': return this.squelch(at, out, v);
-      case 'plop': return this.plop(at, out, v);
-      case 'snuffle': return this.snuffle(at, out, pitch * v);
-      case 'sigh': return this.sigh(at, out, pitch * v);
-      case 'splash': return this.splash(at, out);
-      case 'pop': return this.blip(at, out, v);
-    }
+    const v = 0.94 + Math.random() * 0.12;
+    const piglet = kind === 'squeal';
+    return this.oink(at, out, (piglet ? 1.25 : 1) * 150 * pitch * v, piglet ? 0.16 : 0.2, piglet ? 1.35 : 1.1);
   }
 
   private env(g: GainNode, at: number, attack: number, hold: number, release: number, peak = 1): void {
@@ -150,165 +147,42 @@ export class Sound {
     }
   }
 
-  /** An oink: a nasal buzz with a little pitch dip, breath mixed in. */
-  private grunt(at: number, out: AudioNode, f0: number, len: number, squeak: number, breath: number): number {
+  /** A cute oink: a soft nasal buzz that rises then drops, with a whisper of breath. */
+  private oink(at: number, out: AudioNode, f0: number, len: number, squeak: number): number {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(f0 * 0.92, at);
-    osc.frequency.linearRampToValueAtTime(f0 * 1.08, at + len * 0.3);
-    osc.frequency.exponentialRampToValueAtTime(f0 * 0.75, at + len);
-    // a rough flutter
+    osc.frequency.setValueAtTime(f0 * 0.9, at);
+    osc.frequency.linearRampToValueAtTime(f0 * 1.15, at + len * 0.35);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 0.8, at + len);
+    // a gentle flutter in the throat
     const lfo = ctx.createOscillator();
-    lfo.frequency.value = 28 + Math.random() * 10;
+    lfo.frequency.value = 24 + Math.random() * 6;
     const lfoGain = ctx.createGain();
-    lfoGain.gain.value = f0 * 0.06;
+    lfoGain.gain.value = f0 * 0.035;
     lfo.connect(lfoGain);
     lfoGain.connect(osc.frequency);
     const g = ctx.createGain();
-    this.env(g, at, 0.02, len * 0.45, len * 0.55, 0.5);
+    this.env(g, at, 0.02, len * 0.4, len * 0.6, 0.5);
     osc.connect(g);
     const nz = this.noiseSource(at, len);
     const ng = ctx.createGain();
-    this.env(ng, at, 0.01, len * 0.3, len * 0.6, breath);
+    this.env(ng, at, 0.01, len * 0.25, len * 0.5, 0.12);
     nz.connect(ng);
     const mix = ctx.createGain();
     g.connect(mix);
     ng.connect(mix);
-    this.formants(mix, out, 520 * squeak, 1250 * squeak, 4);
+    // soften the buzz before the snout filters
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400 * squeak;
+    mix.connect(lp);
+    this.formants(lp, out, 560 * squeak, 1350 * squeak, 4);
     osc.start(at);
     lfo.start(at);
     osc.stop(at + len + 0.05);
     lfo.stop(at + len + 0.05);
     return len;
-  }
-
-  /** A snort: two short wet bursts of breath through the nose. */
-  private snort(at: number, out: AudioNode, pitch: number): number {
-    const ctx = this.ctx!;
-    for (let i = 0; i < 2; i++) {
-      const t = at + i * 0.13;
-      const nz = this.noiseSource(t, 0.12);
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(380 * pitch, t);
-      bp.frequency.linearRampToValueAtTime(620 * pitch, t + 0.1);
-      bp.Q.value = 3;
-      const g = ctx.createGain();
-      this.env(g, t, 0.008, 0.03, 0.08, i === 0 ? 1.4 : 1);
-      nz.connect(bp);
-      bp.connect(g);
-      g.connect(out);
-    }
-    return 0.32;
-  }
-
-  /** A squelch: mud letting go of a trotter. */
-  private squelch(at: number, out: AudioNode, v: number): number {
-    const ctx = this.ctx!;
-    const len = 0.22 * v;
-    const nz = this.noiseSource(at, len);
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.Q.value = 6;
-    bp.frequency.setValueAtTime(950 * v, at);
-    bp.frequency.exponentialRampToValueAtTime(220, at + len);
-    const g = ctx.createGain();
-    this.env(g, at, 0.01, len * 0.3, len * 0.7, 1.5);
-    nz.connect(bp);
-    bp.connect(g);
-    g.connect(out);
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(260 * v, at);
-    osc.frequency.exponentialRampToValueAtTime(90, at + len);
-    const og = ctx.createGain();
-    this.env(og, at + 0.02, 0.01, 0.03, len * 0.6, 0.35);
-    osc.connect(og);
-    og.connect(out);
-    osc.start(at);
-    osc.stop(at + len + 0.1);
-    return len + 0.1;
-  }
-
-  private plop(at: number, out: AudioNode, v: number): number {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(320 * v, at);
-    osc.frequency.exponentialRampToValueAtTime(70, at + 0.18);
-    const g = ctx.createGain();
-    this.env(g, at, 0.004, 0.02, 0.2, 0.9);
-    osc.connect(g);
-    g.connect(out);
-    osc.start(at);
-    osc.stop(at + 0.3);
-    this.squelch(at + 0.03, out, 0.8 * v);
-    return 0.4;
-  }
-
-  private snuffle(at: number, out: AudioNode, pitch: number): number {
-    const ctx = this.ctx!;
-    for (let i = 0; i < 3; i++) {
-      const t = at + i * 0.09 + Math.random() * 0.02;
-      const nz = this.noiseSource(t, 0.06);
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1400 * pitch;
-      bp.Q.value = 2.5;
-      const g = ctx.createGain();
-      this.env(g, t, 0.005, 0.015, 0.05, 0.8);
-      nz.connect(bp);
-      bp.connect(g);
-      g.connect(out);
-    }
-    return 0.35;
-  }
-
-  /** A contented sigh (settling down for a nap). */
-  private sigh(at: number, out: AudioNode, pitch: number): number {
-    const ctx = this.ctx!;
-    const len = 0.9;
-    const nz = this.noiseSource(at, len);
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(900 * pitch, at);
-    lp.frequency.linearRampToValueAtTime(350 * pitch, at + len);
-    const g = ctx.createGain();
-    this.env(g, at, 0.25, 0.15, 0.5, 0.7);
-    nz.connect(lp);
-    lp.connect(g);
-    g.connect(out);
-    return len;
-  }
-
-  private splash(at: number, out: AudioNode): number {
-    const ctx = this.ctx!;
-    const nz = this.noiseSource(at, 0.3);
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 1800;
-    const g = ctx.createGain();
-    this.env(g, at, 0.005, 0.04, 0.25, 0.6);
-    nz.connect(hp);
-    hp.connect(g);
-    g.connect(out);
-    return 0.32;
-  }
-
-  private blip(at: number, out: AudioNode, v: number): number {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520 * v, at);
-    osc.frequency.exponentialRampToValueAtTime(880 * v, at + 0.08);
-    const g = ctx.createGain();
-    this.env(g, at, 0.004, 0.03, 0.1, 0.4);
-    osc.connect(g);
-    g.connect(out);
-    osc.start(at);
-    osc.stop(at + 0.2);
-    return 0.2;
   }
 
   dispose(): void {

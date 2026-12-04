@@ -670,7 +670,7 @@ export class Herd {
     const sx = streamX(b.z);
     const side = b.x > sx ? -1 : 1;
     let x = sx + side * 2.4;
-    if (x < -MEADOW_BOUNDS.halfX + 0.3) x = sx + 2.4; // no room on the far bank: just paddle in and back out
+    if (Math.abs(x) > MEADOW_BOUNDS.halfX - 0.3) x = sx - side * 2.4; // no room on the far bank: just paddle in and back out
     return [x, b.z + (b.rng() - 0.5) * 2];
   }
 

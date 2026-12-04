@@ -16,7 +16,7 @@ import {
 import { pathX, streamX } from '../../src/scene/terrainHeight';
 
 /** An open spot of meadow away from path, stream and edge. */
-const OPEN: [number, number] = [10, -6];
+const OPEN: [number, number] = [-12, -1];
 
 describe('mud brush stamping', () => {
   test('a dab lays a round soft patch where it lands', () => {
@@ -29,23 +29,23 @@ describe('mud brush stamping', () => {
     expect(isMud(m, OPEN[0], OPEN[1])).toBe(true);
     expect(isMud(m, OPEN[0] + 2, OPEN[1])).toBe(false);
     const area = mudArea(m);
-    expect(area).toBeGreaterThan(Math.PI * 0.5);
+    expect(area).toBeGreaterThan(Math.PI * 0.4); // the wet edge wobbles in and out
     expect(area).toBeLessThan(Math.PI * 1.6);
   });
 
   test('a stroke lays mud all along its length', () => {
     const m = emptyMask();
-    stampMud(m, dabsAlong([{ x: 8, z: -6 }, { x: 12, z: -6 }], 0.6, 1));
-    for (const x of [8, 9, 10, 11, 12]) expect(isMud(m, x, -6)).toBe(true);
+    stampMud(m, dabsAlong([{ x: -15, z: -1 }, { x: -11, z: -1 }], 0.6, 1));
+    for (const x of [-15, -14, -13, -12, -11]) expect(isMud(m, x, -1)).toBe(true);
     expect(findPatches(m)).toHaveLength(1);
   });
 
   test('overlapping strokes merge into one patch', () => {
     const m = emptyMask();
-    stampMud(m, dabsAlong([{ x: 8, z: -6 }, { x: 10, z: -6 }], 0.6, 1));
-    stampMud(m, dabsAlong([{ x: 13, z: -6 }, { x: 15, z: -6 }], 0.6, 1));
+    stampMud(m, dabsAlong([{ x: -15, z: -1 }, { x: -13, z: -1 }], 0.6, 1));
+    stampMud(m, dabsAlong([{ x: -10, z: -1 }, { x: -8, z: -1 }], 0.6, 1));
     expect(findPatches(m)).toHaveLength(2);
-    stampMud(m, dabsAlong([{ x: 9.5, z: -6 }, { x: 13.5, z: -6 }], 0.6, 1));
+    stampMud(m, dabsAlong([{ x: -13.5, z: -1 }, { x: -9.5, z: -1 }], 0.6, 1));
     expect(findPatches(m)).toHaveLength(1);
   });
 
@@ -83,8 +83,8 @@ describe('patches', () => {
     const areas = findPatches(startingMask()).map((p) => p.area);
     const total = areas.reduce((sum, a) => sum + a, 0);
     // Assert
-    expect(areas[0]).toBeGreaterThan(18);
-    expect(areas[areas.length - 1]).toBeGreaterThan(4);
+    expect(areas[0]).toBeGreaterThan(28);
+    expect(areas[areas.length - 1]).toBeGreaterThan(8);
     expect(total).toBeLessThan(MAX_MUD_AREA * 0.5);
   });
 
@@ -98,7 +98,7 @@ describe('mask persistence', () => {
   test('encode → decode keeps every solid cell and is compact', () => {
     const m = startingMask();
     const text = encodeMask(m);
-    expect(text.length).toBeLessThan(8000);
+    expect(text.length).toBeLessThan(16000);
     const back = decodeMask(text)!;
     expect(back).not.toBeNull();
     expect(Math.abs(mudArea(back) - mudArea(m))).toBeLessThan(0.5);

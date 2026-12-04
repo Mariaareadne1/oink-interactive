@@ -46,13 +46,13 @@ await p.close();
 
 p = await open('showcase');
 await still(p, '02-herd', '', 120);
-await still(p, '03-wallow', `o.engine.herd.herd.place('big', 0.6, 2.4); ${cmd('big', 'roll')}`, 110);
+await still(p, '03-wallow', `o.engine.herd.herd.place('big', 3.7, 2.0); ${cmd('big', 'roll')}`, 110);
 await still(p, '04-muddy-family', '', 600);
 await still(p, '05-selected', `o.store.set({ selectedId: 'mid' });`, 20, true);
 await p.close();
 
 p = await open('empty');
-await p.evaluate(new Function(`const o = window.__oink; ${add('nap', 21, 1.2, 6.5, -2.5, 2.2)} ${add('graze', 33, 0.9, 9.5, -5.5, 0.4)} ${add('pl', 34, 0.5, 11, -4.6, 0.4, ", motherId: 'graze'")}`));
+await p.evaluate(new Function(`const o = window.__oink; ${add('nap', 21, 1.2, -1.5, -3.5, 2.2)} ${add('graze', 33, 0.9, 1.5, -8.5, 0.4)} ${add('pl', 34, 0.5, 3.0, -7.6, 0.4, ", motherId: 'graze'")}`));
 await p.waitForFunction(() => ['nap', 'graze', 'pl'].every((id) => window.__oink.engine.herd.view(id)), null, { timeout: 60000 });
 await p.waitForTimeout(800);
 await still(p, '06-nap-and-graze', `${cmd('nap', 'nap')} ${cmd('graze', 'graze')}`, 240);

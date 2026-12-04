@@ -2,7 +2,7 @@
 
 *Draw a pig, paint some mud, let it wallow.*
 
-OINK is MEADOW's closest sibling: the same painted 36 × 28 m tile on cream paper, the same camera, light, pen line and interface — with soft pink pigs instead of sheep, and mud. You draw a round loop and it puffs into a pig; the size of the loop decides how big and how round she is. Draw a tiny loop near her and it becomes her piglet, trotting behind in a wobbly line and copying what she does a beat later. Paint mud with the brush, and the pigs go and find it.
+OINK is MEADOW's closest sibling: the same painted 36 × 28 m tile on cream paper, the same camera, light, pen line and interface — with soft pink pigs instead of sheep, and mud. The farm itself is its own: warmer, yellower fields in a different pattern, with the river down the right side and the path down the left. You draw a round loop and it puffs into a pig; the size of the loop decides how big and how round she is. Draw a tiny loop near her and it becomes her piglet, trotting behind in a wobbly line and copying what she does a beat later. Paint mud with the brush, and the pigs go and find it.
 
 ## What it had to feel like
 
@@ -26,7 +26,7 @@ Engine ── onFrame ──► PigManager ──► Herd (fixed 60 Hz, seeded) 
    ├── MudSurface (GPU ping-pong heightfield: dents, ripples, relax)   ◄── stamps
    ├── terrain material (mask + heightfield → painted mud, trampled ring, stained grass)
    └── PigShadows, PostPass
-Sound (Web Audio, formant voices, limiter)  ◄── herd sound events
+Sound (Web Audio oinks only, limiter)  ◄── herd sound events
 ```
 
 - **The document is small and plain**: `{ version: 1, pigs: [{ id, seed, size, x, z, heading, motherId?, mud }], mud: <run-length base64 mask> }`. Everything else — what each pig is doing, how muddy each patch of skin is — lives in the simulation and is re-derived. Undo and redo are snapshots of that document, so a mud stroke and a new pig undo the same way.
@@ -70,12 +70,12 @@ Every change to the pig or the mud was looked at, not just tested: four-angle cl
 
 ## The demo
 
-`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the puddle by the stream is widened with the brush; she's dropped in — plop — and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 20.7 s, 1920 × 1080 at ~59 fps, stereo Opus audio (peaks at −7.2 dB). A 1280 × 720 copy is in `docs/media/`.
+`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the big puddle is widened towards them with the brush; she's dropped in and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 22.0 s, 1920 × 1080 at ~48 fps, stereo Opus audio (peaks at −15.2 dB). A 1280 × 720 copy is in `docs/media/`.
 
 ## What is not done
 
 - **Not deployed.** The brief asked for `npx vercel --prod` only after the owner says so.
-- **Sound is checked by measurement, not by ear.** The demo's audio track is present, not silent and not clipping, but no one has listened to it in this build; tuning the oinks is the obvious next pass.
+- **Sound is checked by measurement, not by ear.** The only sound is an oink (piglets oink higher); the squelches, snorts and splashes were taken out. The demo's audio track is present and not clipping, but no one has listened to the new oink yet.
 - **Pigs are small at the game camera.** At 1440 × 900 a grown pig is about 40–60 px long; the silhouette reads, but faces and ears are only legible in close-up. Same scale as MEADOW's sheep, kept on purpose.
 - **Mobile is drawn but lightly tested**: touch drawing has an end-to-end test; the portrait framing (inherited from MEADOW) puts a cloud over the stream.
 - **Slow first loads under heavy machine load** were seen during testing (dev server, and once against the production build, while other apps had the machine at a load average of 20–30). The worker fallback means pigs always appear eventually; the root cause of the stalls isn't pinned down.

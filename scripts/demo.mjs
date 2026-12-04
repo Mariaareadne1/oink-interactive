@@ -102,33 +102,33 @@ await page.evaluate(() => {
   );
 });
 
-// the puddle by the stream is at (-6.4, 5.6); the stream runs at x ≈ -9.7 there
+// the big puddle is at (3.7, 2.0), near the front; the stream runs at x ≈ 10.9 beside it
 await sleep(1200);
-await loop(-3.2, 4.0, 70, 1000); // a big round pig
+await loop(4.6, 8.0, 70, 1000); // a big round pig
 await sleep(500);
 const [mum] = await ids();
-await loop(-1.0, 6.0, 20, 500); // two tiny circles: her piglets
+await loop(7.0, 9.4, 20, 500); // two tiny circles: her piglets
 await sleep(150);
-await loop(-1.2, 2.4, 19, 500);
+await loop(2.2, 9.6, 19, 500);
 await sleep(400);
 await page.evaluate(() => window.__oink.store.set({ tool: 'mud' }));
-await brush([[-5.6, 3.6], [-4.6, 4.6], [-5.2, 5.4], [-4.2, 6.2]], 900); // widen the puddle towards them
-await brush([[-4.4, 3.8], [-3.6, 5.0], [-4.0, 6.6]], 700);
+await brush([[3.6, 4.6], [4.8, 5.6], [6.0, 5.0], [7.0, 5.8]], 900); // widen the puddle towards them
+await brush([[2.8, 5.2], [4.2, 6.4], [5.6, 6.2]], 700);
 await page.evaluate(() => window.__oink.store.set({ tool: 'draw' }));
 await sleep(300);
-await drag(mum, -5.4, 5.0, 1100); // plop!
+await drag(mum, 5.4, 4.6, 1100); // plop!
 await sleep(900);
 await page.evaluate((id) => window.__oink.engine.herd.herd.command(id, 'roll'), mum);
 await sleep(3800); // she wallows; the piglets trot in after her and copy
 // off through the stream: she wades across and comes out pink
 await page.evaluate((id) => {
   const o = window.__oink, b = o.engine.herd.brain(id), z = b.z;
-  b.target = [o.lib.terrain.streamX(z) - 2.6, z - 0.4];
+  b.target = [o.lib.terrain.streamX(z) + 2.6, z - 0.4];
   b.start('wander', 18, { commanded: true });
 }, mum);
 await page.waitForFunction((id) => {
   const b = window.__oink.engine.herd.brain(id);
-  return b.x < window.__oink.lib.terrain.streamX(b.z) - 1.6;
+  return b.x > window.__oink.lib.terrain.streamX(b.z) + 1.6;
 }, mum, { timeout: 20000 }).catch(() => console.log('(she took her time in the stream)'));
 await sleep(1300);
 const stats = await page.evaluate((id) => ({ mud: window.__oink.engine.herd.brain(id).coat.muddiness() }), mum);

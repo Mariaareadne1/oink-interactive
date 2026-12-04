@@ -19,8 +19,8 @@ const float HALF_Z = ${TILE.halfZ.toFixed(2)};
 const float STREAM_HW = ${STREAM_HALF_WIDTH.toFixed(2)};
 const float PATH_HW = ${PATH_HALF_WIDTH.toFixed(2)};
 
-float streamX(float z) { return -11.6 + 1.5 * sin(z * 0.23 + 0.5) + 0.5 * sin(z * 0.61 - 1.2); }
-float pathX(float z) { return 5.2 + 3.2 * sin(z * 0.13 - 0.4) - z * 0.22; }
+float streamX(float z) { return 11.0 + 1.4 * sin(z * 0.21 - 0.9) + 0.5 * sin(z * 0.57 + 0.8); }
+float pathX(float z) { return -4.8 + 2.8 * sin(z * 0.14 + 0.6) + z * 0.2; }
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
 vec2 hash22(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -31,8 +31,8 @@ vec2 hash22(vec2 p) {
 // Field parcels: Voronoi cells on a domain-warped plane, so borders flow in
 // soft curves rather than straight lines. x = distance to a border (m), y/z = cell hashes.
 vec3 parcels(vec2 xz) {
-  vec2 w = xz + (vec2(fbm2lite(xz * 0.07 + 1.3), fbm2lite(xz * 0.07 + 7.1)) - 0.5) * 9.0;
-  const float CELL = 12.5;
+  vec2 w = xz + (vec2(fbm2lite(xz * 0.07 + 5.8), fbm2lite(xz * 0.07 - 3.4)) - 0.5) * 9.0 + vec2(4.3, -2.6);
+  const float CELL = 11.0;
   vec2 p = w / CELL;
   vec2 ip = floor(p), fp = fract(p);
   float d1 = 9.0, d2 = 9.0;
@@ -49,12 +49,13 @@ vec3 parcels(vec2 xz) {
 }
 
 vec3 fieldColour(float h) {
-  if (h < 0.3) return srgb(vec3(0.53, 0.72, 0.32));   // fresh green
-  if (h < 0.52) return srgb(vec3(0.62, 0.75, 0.33));   // spring yellow-green
-  if (h < 0.72) return srgb(vec3(0.56, 0.70, 0.38));   // soft sage
-  if (h < 0.9) return srgb(vec3(0.66, 0.77, 0.38));    // pale meadow
-  if (h < 0.96) return srgb(vec3(0.47, 0.66, 0.32));   // deeper pasture
-  return srgb(vec3(0.82, 0.75, 0.38));                 // a golden hay field
+  // warmer than MEADOW's greens: a sunny, yellow-green farm
+  if (h < 0.3) return srgb(vec3(0.66, 0.76, 0.30));   // yellow-green
+  if (h < 0.52) return srgb(vec3(0.74, 0.79, 0.31));   // buttery green
+  if (h < 0.72) return srgb(vec3(0.62, 0.73, 0.32));   // grassy
+  if (h < 0.88) return srgb(vec3(0.79, 0.81, 0.40));   // pale lime
+  if (h < 0.95) return srgb(vec3(0.55, 0.69, 0.28));   // deeper pasture
+  return srgb(vec3(0.86, 0.76, 0.36));                 // a golden hay field
 }
 
 /** The meadow's base paint at a point, before light. Also returns how "grassy" it is (0 on path/water). */
@@ -75,7 +76,7 @@ vec3 groundPaint(vec2 xz, out float grassy) {
   float hedged = smoothstep(0.38, 0.58, vnoise(xz * 0.09 + 3.3));
   float hedgeW = (0.16 + 0.14 * vnoise(xz * 0.5)) * hedged;
   float hedge = 1.0 - smoothstep(hedgeW - 0.1, hedgeW + 0.12, pc.x + (vnoise(xz * 2.2) - 0.5) * 0.18);
-  vec3 hedgeCol = srgb(vec3(0.30, 0.53, 0.25)) * (0.85 + 0.25 * vnoise(xz * 2.7));
+  vec3 hedgeCol = srgb(vec3(0.38, 0.55, 0.22)) * (0.85 + 0.25 * vnoise(xz * 2.7));
   c = mix(c, hedgeCol, hedge * hedged);
   // where parcels meet without a hedge, the colours blur into each other
   c = mix(c, c * 0.94, (1.0 - smoothstep(0.0, 0.8, pc.x)) * (1.0 - hedged) * 0.5);

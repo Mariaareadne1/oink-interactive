@@ -23,19 +23,24 @@ export interface PigRecord {
 }
 
 export interface OinkDoc {
-  readonly version: 1;
+  readonly version: 2;
   readonly pigs: readonly PigRecord[];
   readonly mud: MudMask;
 }
 
 /** What is written to storage and export files. */
 export interface SavedScene {
-  version: 1;
+  version: 2;
   pigs: PigRecord[];
   mud: string;
 }
 
-export const DOC_VERSION = 1;
+/**
+ * 2: the river moved to the right side of the map. Mud saved by version 1
+ * was painted for the old map, so a version 1 meadow keeps its pigs and is
+ * given the new starting puddles.
+ */
+export const DOC_VERSION = 2;
 export const MAX_PIGS = 24;
 
 let startMask: MudMask | null = null;
@@ -86,8 +91,9 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 export function parseDoc(input: unknown): OinkDoc | null {
   if (!input || typeof input !== 'object') return null;
   const raw = input as { version?: unknown; pigs?: unknown; mud?: unknown };
-  if (raw.version !== DOC_VERSION || !Array.isArray(raw.pigs)) return null;
-  const mud = raw.mud === undefined ? startingMud() : decodeMask(raw.mud);
+  const isOldMap = raw.version === 1;
+  if ((raw.version !== DOC_VERSION && !isOldMap) || !Array.isArray(raw.pigs)) return null;
+  const mud = raw.mud === undefined || isOldMap ? startingMud() : decodeMask(raw.mud);
   if (!mud) return null;
   const pigs: PigRecord[] = [];
   const seen = new Set<string>();
@@ -131,8 +137,8 @@ export function defaultDoc(): OinkDoc {
   return {
     version: DOC_VERSION,
     pigs: [
-      { id: 'mum', seed: 4, size: 1.15, x: 3.6, z: 4.2, heading: 2.4 },
-      { id: 'little', seed: 9, size: 0.52, x: 4.9, z: 5.0, heading: 2.2, motherId: 'mum' },
+      { id: 'mum', seed: 4, size: 1.15, x: 6.8, z: 6.2, heading: 2.4 },
+      { id: 'little', seed: 9, size: 0.52, x: 8.0, z: 7.0, heading: 2.2, motherId: 'mum' },
     ],
     mud: startingMud(),
   };
@@ -143,12 +149,12 @@ export function showcaseDoc(): OinkDoc {
   return {
     version: DOC_VERSION,
     pigs: [
-      { id: 'big', seed: 11, size: 1.35, x: -2.4, z: 4.6, heading: 0.3 },
-      { id: 'pl1', seed: 12, size: 0.5, x: -4.0, z: 5.4, heading: 0.3, motherId: 'big' },
-      { id: 'pl2', seed: 13, size: 0.46, x: -5.2, z: 5.9, heading: 0.3, motherId: 'big' },
-      { id: 'mid', seed: 23, size: 1.0, x: 6.8, z: 1.0, heading: 2.6 },
-      { id: 'lean', seed: 37, size: 0.78, x: 8.4, z: -6.4, heading: 0.6, mud: 0.5 },
-      { id: 'far', seed: 52, size: 1.1, x: -6.0, z: -5.0, heading: -2.4 },
+      { id: 'big', seed: 11, size: 1.35, x: 2.0, z: 7.0, heading: 0.3 },
+      { id: 'pl1', seed: 12, size: 0.5, x: 0.4, z: 7.8, heading: 0.3, motherId: 'big' },
+      { id: 'pl2', seed: 13, size: 0.46, x: -0.8, z: 8.6, heading: 0.3, motherId: 'big' },
+      { id: 'mid', seed: 23, size: 1.0, x: 7.6, z: -1.6, heading: 2.6 },
+      { id: 'lean', seed: 37, size: 0.78, x: 1.6, z: -8.6, heading: 0.6, mud: 0.5 },
+      { id: 'far', seed: 52, size: 1.1, x: -10.0, z: -1.6, heading: -2.4 },
     ],
     mud: startingMud(),
   };
