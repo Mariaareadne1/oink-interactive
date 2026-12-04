@@ -13,8 +13,8 @@
 
 ## Test status
 
-- Unit (Vitest): 64 tests.
-- End to end (Playwright, Chromium + Metal ANGLE): 13 tests, run against the dev server and the production build.
+- Unit (Vitest): 68 tests.
+- End to end (Playwright, Chromium + Metal ANGLE): 14 tests, run against the dev server and the production build.
 - Typecheck, lint and production build clean.
 
 ## Known gaps

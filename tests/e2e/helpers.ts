@@ -64,7 +64,8 @@ export async function captureStats(page: Page) {
       const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
       const l = (r + g + b) / 3;
       sum += l; sumSq += l * l; n++;
-      if (g > r + 10 && g > b + 10) grass++;
+      // the fields run from green to buttery yellow: far more green than blue, red no more than a little ahead
+      if (g > b * 1.8 && g >= r - 40) grass++;
       if (r > 200 && g > 110 && g < 190 && b > 100 && b < 180 && r - g > 40) pink++;
       if (r > g + 12 && g > b && r < 120 && l < 90) mud++;
     }

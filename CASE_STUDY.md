@@ -43,6 +43,9 @@ The worker has a 10 s patience: if it doesn't answer (it failed to load, or the 
 ### Size → plumpness, and a piecewise loop mapping
 A linear "diameter ÷ pig length" mapping left only a ~5 px band of loop sizes that made piglets on a laptop screen. The loop's ground diameter now goes through a piecewise curve (`sizeFromLoop`): loops up to ~2 m make piglets, ~3 m a normal pig, ~5.6 m the biggest, roundest one. On small screens the reading floor is 16 px per metre, so a finger-sized loop still makes something sensible.
 
+### Outlines fill in
+People draw a puddle by drawing its edge. When a Mud brush stroke comes back round near where it started (within 1.2 m, or 30 % of its size), goes at least 3 m round and encloses more than 1.2 m², everything inside is filled with mud on release — still skipping the path, the stream and the edge, and still inside the 200 m² cap. A half-loop or a squiggle stays a stroke. The fill is part of the same stroke, so one undo takes the whole puddle back.
+
 ### Piglets
 A piglet keeps a mother id. Each step it targets a slot behind the pig in front of it (mum, or its older sister) with a little sideways sway, which is what makes the wobbly line. Short legs, so it scurries: its pace is always a good bit quicker than mum's actual speed when it is behind. When mum starts a copyable action (roll, graze, nap, shake) each piglet schedules the same action 0.4 s + 0.3 s × its place in line later — the "beat later". Orphans attach to the first grown pig that passes within 2.4 m.
 
@@ -70,7 +73,7 @@ Every change to the pig or the mud was looked at, not just tested: four-angle cl
 
 ## The demo
 
-`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the big puddle is widened towards them with the brush; she's dropped in and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 22.0 s, 1920 × 1080 at ~48 fps, stereo Opus audio (peaks at −15.2 dB). A 1280 × 720 copy is in `docs/media/`.
+`scripts/demo.mjs` drives the real app in headless Chromium and records it with the app's own recorder (so the pen ink and the sound are in the file, as with the in-app *Record 12-second clip*): a quiet meadow; a big loop puffs into a pig; two tiny circles become her piglets; the big puddle is widened towards them with the brush; she's dropped in and rolls, splats flying, piglets trotting in after her to copy; then she wades through the stream and comes out pink, piglets following. 22.4 s, 1920 × 1080 at ~49 fps, stereo Opus audio (peaks at −14.9 dB). A 1280 × 720 copy is in `docs/media/`.
 
 ## What is not done
 

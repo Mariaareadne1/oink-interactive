@@ -127,6 +127,81 @@ export function dabsAlong(points: readonly { x: number; z: number }[], radius: n
   return out;
 }
 
+/** A loop drawn with the brush must go at least this far round (m) to be filled. */
+const MIN_LOOP_LENGTH = 3;
+/** …and enclose at least this much (m²). */
+const MIN_LOOP_AREA = 1.2;
+
+/**
+ * When a brush stroke comes back round to where it started, fill the inside
+ * with mud, so drawing a puddle's outline makes a whole puddle. Works on
+ * `target` in place (a working copy the caller owns), skips the path, the
+ * stream and the edge like the brush does, and stops at the area budget.
+ * Returns the number of cells filled; 0 when the stroke isn't a closed loop.
+ */
+export function fillIfClosed(target: MudMask, points: readonly { x: number; z: number }[], areaBudget = Infinity): number {
+  if (points.length < 4) return 0;
+  let length = 0;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let k = 0; k < points.length; k++) {
+    const p = points[k];
+    if (k > 0) length += Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z);
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minZ = Math.min(minZ, p.z);
+    maxZ = Math.max(maxZ, p.z);
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const gap = Math.hypot(last.x - first.x, last.z - first.z);
+  const span = Math.max(maxX - minX, maxZ - minZ);
+  const closed = gap < Math.max(1.2, 0.3 * span) && gap < length * 0.25;
+  if (!closed || length < MIN_LOOP_LENGTH || Math.abs(polygonArea(points)) < MIN_LOOP_AREA) return 0;
+
+  let area = Number.isFinite(areaBudget) ? mudArea(target) : 0;
+  let filled = 0;
+  const i0 = Math.max(0, Math.floor((minX + TILE.halfX) / MUD_CELL));
+  const i1 = Math.min(MUD_W - 1, Math.ceil((maxX + TILE.halfX) / MUD_CELL));
+  const j0 = Math.max(0, Math.floor((minZ + TILE.halfZ) / MUD_CELL));
+  const j1 = Math.min(MUD_H - 1, Math.ceil((maxZ + TILE.halfZ) / MUD_CELL));
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      const [x, z] = cellCentre(i, j);
+      const k = i + j * MUD_W;
+      if (target[k] === 255 || !insidePolygon(points, x, z) || isMudBlocked(x, z)) continue;
+      if (target[k] < MUD_SOLID) {
+        if (area + MUD_CELL * MUD_CELL > areaBudget) continue;
+        area += MUD_CELL * MUD_CELL;
+      }
+      target[k] = 255;
+      filled++;
+    }
+  }
+  return filled;
+}
+
+/** Signed area of a polygon in the xz plane (shoelace). */
+function polygonArea(pts: readonly { x: number; z: number }[]): number {
+  let a = 0;
+  for (let k = 0; k < pts.length; k++) {
+    const p = pts[k];
+    const q = pts[(k + 1) % pts.length];
+    a += p.x * q.z - q.x * p.z;
+  }
+  return a / 2;
+}
+
+/** Even-odd test: is (x, z) inside the closed polygon? */
+function insidePolygon(pts: readonly { x: number; z: number }[], x: number, z: number): boolean {
+  let inside = false;
+  for (let k = 0, l = pts.length - 1; k < pts.length; l = k++) {
+    const a = pts[k];
+    const b = pts[l];
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
 export interface MudPatch {
   /** Area in m². */
   area: number;

@@ -4,6 +4,7 @@ import {
   decodeMask,
   emptyMask,
   encodeMask,
+  fillIfClosed,
   findPatches,
   isMud,
   isMudBlocked,
@@ -66,6 +67,58 @@ describe('mud brush stamping', () => {
     stampMud(m, dabsAlong([{ x: -14, z: -9 }, { x: -2, z: -9 }], 1.2, 1), 3);
     expect(mudArea(m)).toBeLessThan(3.6);
     expect(MAX_MUD_AREA).toBeGreaterThan(50);
+  });
+});
+
+describe('filling a drawn outline', () => {
+  /** A hand-drawn ring around (cx, cz), ending a little short of where it started. */
+  const ring = (cx: number, cz: number, r: number, turn = 0.93) =>
+    Array.from({ length: 40 }, (_, i) => {
+      const a = (i / 39) * Math.PI * 2 * turn;
+      return { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r };
+    });
+
+  test('a closed outline of mud fills in', () => {
+    // Arrange: just the outline, as the brush lays it
+    const m = emptyMask();
+    const pts = ring(-12, 0, 2.2);
+    stampMud(m, dabsAlong(pts, 0.6, 1));
+    expect(isMud(m, -12, 0)).toBe(false);
+    // Act
+    const filled = fillIfClosed(m, pts);
+    // Assert: the middle is mud now, and it is one solid patch
+    expect(filled).toBeGreaterThan(300);
+    expect(isMud(m, -12, 0)).toBe(true);
+    expect(isMud(m, -11, 0.8)).toBe(true);
+    expect(findPatches(m)).toHaveLength(1);
+    expect(isMud(m, -12, 3.5)).toBe(false);
+  });
+
+  test('an open stroke or a tiny scribble is left alone', () => {
+    const m = emptyMask();
+    const line = [{ x: -15, z: -1 }, { x: -13, z: -1 }, { x: -11, z: -1 }, { x: -9, z: -1 }];
+    expect(fillIfClosed(m, line)).toBe(0);
+    const halfCircle = ring(-12, 0, 2.2, 0.5);
+    expect(fillIfClosed(m, halfCircle)).toBe(0);
+    expect(fillIfClosed(m, ring(-12, 0, 0.3))).toBe(0);
+  });
+
+  test('the path and stream inside an outline stay clear', () => {
+    const m = emptyMask();
+    const z = 0;
+    const px = pathX(z);
+    fillIfClosed(m, ring(px, z, 2.5));
+    expect(mudAt(m, px, z)).toBe(0);
+    expect(isMud(m, px + 1.8, z)).toBe(true);
+    const sx = streamX(z);
+    fillIfClosed(m, ring(sx, z, 2.5));
+    expect(mudAt(m, sx, z)).toBe(0);
+  });
+
+  test('filling respects the mud budget', () => {
+    const m = emptyMask();
+    fillIfClosed(m, ring(-11, 0, 3), 4);
+    expect(mudArea(m)).toBeLessThan(4.2);
   });
 });
 

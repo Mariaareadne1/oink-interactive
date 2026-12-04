@@ -10,7 +10,7 @@ import { saveDoc } from '../state/persistence';
 import { analyzeStroke, type Pt } from '../interaction/stroke';
 import { screenToTerrain } from '../interaction/terrainRay';
 import { clampToMeadow, edgeDistance, isInMeadow, terrainHeight } from '../scene/terrainHeight';
-import { dabsAlong, findPatches, isMud, MAX_MUD_AREA, MAX_PATCHES, mudArea, stampMud, type MudMask } from '../mud/mask';
+import { dabsAlong, fillIfClosed, findPatches, isMud, MAX_MUD_AREA, MAX_PATCHES, mudArea, stampMud, type MudMask } from '../mud/mask';
 import { buildIndexFor, isPigletSize, sizeFromLoop } from '../pig/anatomy';
 import { MAX_PIGLETS, PIGLET_RANGE } from '../pig/brain';
 import { loadBuild, preloadBuilds } from '../pig/geometryCache';
@@ -31,7 +31,7 @@ const SAVE_EVERY_MS = 4000;
 
 export class OinkApp {
   private drag: { id: string; offsetX: number; offsetZ: number; startX: number; startZ: number; lastValid: boolean } | null = null;
-  private paint: { mask: MudMask; last: { x: number; z: number } | null; changed: boolean; budget: number } | null = null;
+  private paint: { mask: MudMask; last: { x: number; z: number } | null; points: { x: number; z: number }[]; changed: boolean } | null = null;
   private saveTimer = 0;
   private saveInterval = 0;
   private readonly unsub: (() => void)[] = [];
@@ -172,7 +172,7 @@ export class OinkApp {
     const inMud = hit ? isMud(doc.mud, hit.x, hit.z) : false;
     if (!inMud && findPatches(doc.mud).length >= MAX_PATCHES) return 'That’s plenty of puddles. Add to one that’s there.';
     if (area >= MAX_MUD_AREA - 0.5) return 'That’s plenty of mud for one meadow.';
-    this.paint = { mask: new Uint8Array(doc.mud), last: null, changed: false, budget: MAX_MUD_AREA - area };
+    this.paint = { mask: new Uint8Array(doc.mud), last: null, points: [], changed: false };
     this.store.set({ selectedId: null });
     this.mudTo(clientX, clientY);
     return null;
@@ -189,7 +189,8 @@ export class OinkApp {
     const here = { x: hit.x, z: hit.z };
     const path = p.last ? [p.last, here] : [here];
     const dabs = dabsAlong(path, MUD_BRUSH_RADIUS, 0.55);
-    const changed = stampMud(p.mask, dabs, p.budget);
+    p.points.push(here);
+    const changed = stampMud(p.mask, dabs, MAX_MUD_AREA);
     if (changed > 0) {
       p.changed = true;
       this.engine.setMudMask(p.mask);
@@ -207,7 +208,20 @@ export class OinkApp {
     const p = this.paint;
     if (!p) return;
     this.paint = null;
-    if (cancel || !p.changed) {
+    if (cancel) {
+      this.engine.setMudMask(this.store.doc.mud);
+      return;
+    }
+    // an outline that comes back round to its start fills in as a whole puddle
+    if (fillIfClosed(p.mask, p.points, MAX_MUD_AREA) > 0) {
+      p.changed = true;
+      this.engine.setMudMask(p.mask);
+      this.engine.mud.setMask(p.mask);
+      const c = centroid(p.points);
+      this.engine.mud.stamp({ type: 'stamp', stamp: 'gloss', x: c.x, z: c.z, r: c.r, s: 1, heading: 0 });
+      this.engine.mud.stamp({ type: 'stamp', stamp: 'ring', x: c.x, z: c.z, r: c.r * 0.5, s: 0.3, heading: 0 });
+    }
+    if (!p.changed) {
       this.engine.setMudMask(this.store.doc.mud);
       return;
     }
@@ -329,4 +343,18 @@ function withoutMud(p: PigRecord): PigRecord {
   const { mud: _mud, ...rest } = p;
   void _mud;
   return rest;
+}
+
+/** The middle of a drawn loop, and roughly how far it reaches. */
+function centroid(points: readonly { x: number; z: number }[]): { x: number; z: number; r: number } {
+  let x = 0, z = 0;
+  for (const p of points) {
+    x += p.x;
+    z += p.z;
+  }
+  x /= points.length;
+  z /= points.length;
+  let r = 0;
+  for (const p of points) r = Math.max(r, Math.hypot(p.x - x, p.z - z));
+  return { x, z, r };
 }

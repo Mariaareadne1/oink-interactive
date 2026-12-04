@@ -49,13 +49,13 @@ vec3 parcels(vec2 xz) {
 }
 
 vec3 fieldColour(float h) {
-  // warmer than MEADOW's greens: a sunny, yellow-green farm
-  if (h < 0.3) return srgb(vec3(0.66, 0.76, 0.30));   // yellow-green
-  if (h < 0.52) return srgb(vec3(0.74, 0.79, 0.31));   // buttery green
-  if (h < 0.72) return srgb(vec3(0.62, 0.73, 0.32));   // grassy
-  if (h < 0.88) return srgb(vec3(0.79, 0.81, 0.40));   // pale lime
-  if (h < 0.95) return srgb(vec3(0.55, 0.69, 0.28));   // deeper pasture
-  return srgb(vec3(0.86, 0.76, 0.36));                 // a golden hay field
+  // much warmer than MEADOW's greens: a sunny, yellow-green farm
+  if (h < 0.3) return srgb(vec3(0.75, 0.78, 0.28));   // yellow-green
+  if (h < 0.52) return srgb(vec3(0.83, 0.81, 0.30));   // buttery
+  if (h < 0.72) return srgb(vec3(0.70, 0.76, 0.29));   // grassy
+  if (h < 0.88) return srgb(vec3(0.87, 0.83, 0.40));   // pale straw-lime
+  if (h < 0.95) return srgb(vec3(0.63, 0.71, 0.26));   // deeper pasture
+  return srgb(vec3(0.90, 0.77, 0.35));                 // a golden hay field
 }
 
 /** The meadow's base paint at a point, before light. Also returns how "grassy" it is (0 on path/water). */
@@ -76,7 +76,7 @@ vec3 groundPaint(vec2 xz, out float grassy) {
   float hedged = smoothstep(0.38, 0.58, vnoise(xz * 0.09 + 3.3));
   float hedgeW = (0.16 + 0.14 * vnoise(xz * 0.5)) * hedged;
   float hedge = 1.0 - smoothstep(hedgeW - 0.1, hedgeW + 0.12, pc.x + (vnoise(xz * 2.2) - 0.5) * 0.18);
-  vec3 hedgeCol = srgb(vec3(0.38, 0.55, 0.22)) * (0.85 + 0.25 * vnoise(xz * 2.7));
+  vec3 hedgeCol = srgb(vec3(0.46, 0.58, 0.20)) * (0.85 + 0.25 * vnoise(xz * 2.7));
   c = mix(c, hedgeCol, hedge * hedged);
   // where parcels meet without a hedge, the colours blur into each other
   c = mix(c, c * 0.94, (1.0 - smoothstep(0.0, 0.8, pc.x)) * (1.0 - hedged) * 0.5);

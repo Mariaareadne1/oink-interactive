@@ -23,7 +23,7 @@ npm run dev          # http://localhost:5610
 |---|---|
 | Draw a closed loop | a pig (the loop's size sets her size and roundness) |
 | Small loop near a grown pig | her piglet |
-| Mud brush | paint mud (not on the path, stream or tile edge) |
+| Mud brush | paint mud (not on the path, stream or tile edge); draw a puddle's outline and it fills in |
 | Drag a pig | carry it; drop it in mud and it lands with a splat |
 | R · G · W · N | roll · graze · wander · nap |
 | Delete | she trots off the tile edge |

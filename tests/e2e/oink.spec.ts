@@ -95,6 +95,23 @@ test.describe('OINK', () => {
     await expect.poll(() => mudArea(page)).toBeGreaterThan(before + 1.5);
   });
 
+  test('drawing a puddle outline with the Mud brush fills it in', async ({ page }) => {
+    await openOink(page, 'empty');
+    await page.getByRole('button', { name: 'Mud' }).click();
+    const ring: [number, number][] = [];
+    for (let i = 0; i <= 36; i++) {
+      const a = (i / 36) * Math.PI * 2 * 0.95;
+      ring.push(await toScreen(page, -12 + Math.cos(a) * 2.2, 0 + Math.sin(a) * 2.2));
+    }
+    const mudAtCentre = () => page.evaluate(() => window.__oink!.lib.mask.mudAt(window.__oink!.engine.mudMask, -12, 0));
+    expect(await mudAtCentre()).toBe(0);
+    await drawStroke(page, ring);
+    await expect.poll(mudAtCentre).toBeGreaterThan(0.9);
+    // one undo takes the whole puddle back
+    await page.keyboard.press('Meta+z');
+    await expect.poll(mudAtCentre).toBe(0);
+  });
+
   test('actions change what a pig is really doing', async ({ page }) => {
     await openOink(page, 'empty');
     await page.evaluate(() => {
